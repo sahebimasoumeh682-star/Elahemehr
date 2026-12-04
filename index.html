@@ -591,6 +591,31 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
 
 <!-- پنل اولیا -->
 <div id="parentApp">
+    <!-- ⭐ پیام مسدودی -->
+  <div id="parentLockOverlay" style="display:none;min-height:100vh;background:linear-gradient(135deg,#fee2e2 0%,#fecaca 50%,#fed7aa 100%);padding:40px 20px;text-align:center">
+    <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:24px;padding:40px 30px;box-shadow:0 20px 60px rgba(220,38,38,0.25);border:3px solid #ef4444;margin-top:80px">
+      <div style="font-size:80px;margin-bottom:20px;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.15))">🔒</div>
+      <h1 style="color:#991b1b;font-size:28px;margin:0 0 16px;font-weight:900">دسترسی مسدود است</h1>
+      <div style="background:#fef2f2;border:2px dashed #ef4444;border-radius:16px;padding:24px;margin-bottom:24px">
+        <p style="color:#7f1d1d;font-size:16px;line-height:2;margin:0;font-weight:700">
+          صفحه شما به علت بدهی مسدود می‌باشد.<br>
+          لطفاً برای رفع مسدودیت به مدیریت مدرسه مراجعه فرمایید.
+        </p>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <button onclick="location.reload()" style="padding:12px 24px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:0;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer">
+          🔄 تلاش مجدد
+        </button>
+        <button onclick="parentLogout()" style="padding:12px 24px;background:#f1f5f9;color:#475569;border:2px solid #cbd5e1;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer">
+          🚪 خروج
+        </button>
+      </div>
+      <div style="margin-top:32px;padding-top:20px;border-top:2px dashed #e2e8f0;font-size:12px;color:#94a3b8">
+        💡 پس از تسویه بدهی، دسترسی شما به‌طور خودکار باز خواهد شد.
+      </div>
+    </div>
+  </div>
+
   <header class="parent-header">
     <div class="ph-brand">
       <img src="logo.png" alt="لوگو"
@@ -2083,7 +2108,8 @@ function mapStudent(r){
     phone: r.phone || r.father_phone,
     birthDate: r.birth_date || '',
     photoUrl: r.photo_url || '',
-    national: r.national || ''
+    national: r.national || '',
+    isLocked: r.is_locked === true
   };
 }
 function mapPayment(r){ return { ...r, studentId: r.student_id, date: r.payment_date, desc: r.description }; }
@@ -4168,8 +4194,11 @@ function renderStudents() {
       <td>${money(finalTuition(s))}</td>
       <td style="color:var(--success-dark)">${money(paid(s))}</td>
       <td style="color:var(--danger)">${money(balance(s))}</td>
-      <td><span class="badge ${stClass}">${stLabel}</span></td>
-      <td>
+            <td>
+        <span class="badge ${stClass}">${stLabel}</span>
+        ${s.isLocked ? '<br><span class="badge" style="background:#fee2e2;color:#991b1b;font-size:10px;margin-top:4px">🔒 مسدود</span>' : ''}
+      </td>
+            <td>
         <div class="actions">
           <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editStudent(${s.id})">✏️</button>
           <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deleteStudent(${s.id})">🗑</button>
@@ -4177,6 +4206,27 @@ function renderStudents() {
       </td>
     </tr>`;
   }).join('');
+}
+async function toggleStudentLock(id, currentLocked) {
+  const student = studentById(id);
+  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
+
+  const newLocked = !currentLocked;
+  const action = newLocked ? 'مسدود کردن' : 'رفع مسدودی';
+  const emoji = newLocked ? '🔒' : '🔓';
+
+  if (!confirm(`${emoji} ${action} دسترسی «${student.name} ${student.family}» را تأیید می‌کنید؟${newLocked ? '\n\n⚠️ دانش‌آموز دیگر نمی‌تواند وارد پنل خود شود.' : ''}`)) return;
+
+  try {
+    const { error } = await sb.from('students').update({ is_locked: newLocked }).eq('id', id);
+    if (error) throw error;
+    toast(`✅ ${action} انجام شد`, 'success');
+    await loadData();
+    renderStudents();
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
+    console.error('toggleStudentLock:', e);
+  }
 }
 
 async function deleteStudent(id) {
@@ -6519,7 +6569,7 @@ function bindAuthButtons() {
     renderTeacherSentMessages();
   });
 
-  // ---- ورود اولیا ----
+   // ---- ورود اولیا ----
   const btnParent = document.getElementById('btnParentLogin');
   if (btnParent) btnParent.addEventListener('click', async () => {
     if (!initSupabase()) return;
@@ -6540,11 +6590,28 @@ function bindAuthButtons() {
     document.getElementById('parentCode').textContent = `کد: ${s.code || '-'}`;
     document.getElementById('parentAvatar').textContent = (s.name || '؟')[0];
     document.getElementById('parentYear').textContent = db.settings.year;
-    renderParentProfileCard();
-    renderParentFinance();
-    renderParentGrades();
-    renderParentAttendance();
-    renderParentPayments();
+
+    const lockOverlay = document.getElementById('parentLockOverlay');
+    const parentMain = document.querySelector('.parent-main');
+    const parentTabs = document.querySelector('.parent-tabs');
+    const profileCard = document.getElementById('parentProfileCard');
+
+    if (s.isLocked) {
+      if (lockOverlay) lockOverlay.style.display = 'block';
+      if (parentMain) parentMain.style.display = 'none';
+      if (parentTabs) parentTabs.style.display = 'none';
+      if (profileCard) profileCard.style.display = 'none';
+    } else {
+      if (lockOverlay) lockOverlay.style.display = 'none';
+      if (parentMain) parentMain.style.display = 'block';
+      if (parentTabs) parentTabs.style.display = 'flex';
+      if (profileCard) profileCard.style.display = 'flex';
+      renderParentProfileCard();
+      renderParentFinance();
+      renderParentGrades();
+      renderParentAttendance();
+      renderParentPayments();
+    }
   });
 
   // ---- خروج‌ها ----
@@ -6588,6 +6655,15 @@ function bindModals() {
   if (btnClose) btnClose.addEventListener('click', () => {
     document.getElementById('modal').classList.remove('show');
   });
+}
+function parentLogout() {
+  parentStudent = null;
+  const parentApp = document.getElementById('parentApp');
+  const authScreen = document.getElementById('authScreen');
+  if (parentApp) parentApp.style.display = 'none';
+  if (authScreen) authScreen.style.display = 'grid';
+  const lockOverlay = document.getElementById('parentLockOverlay');
+  if (lockOverlay) lockOverlay.style.display = 'none';
 }
 
 function bindParentTabs() {
