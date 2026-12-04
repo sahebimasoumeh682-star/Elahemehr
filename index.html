@@ -4007,6 +4007,132 @@ function showPage(pageId) {
 /* ============================================================
    Students
 ============================================================ */
+  /* ============================================================
+   👩🏻‍🎓 فرم ثبت/ویرایش دانش‌آموز
+============================================================ */
+
+function openStudentForm(studentId) {
+  const isEdit = !!studentId;
+  const student = isEdit ? db.students.find(x => x.id == studentId) : null;
+  if (isEdit && !student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
+
+  // پر کردن dropdown پایه
+  const gradeOptions = GRADES.map(g => 
+    `<option ${student && student.grade === g ? 'selected' : ''}>${g}</option>`
+  ).join('');
+
+  // پر کردن dropdown کلاس
+  const classOptions = CLASSES.map(c => 
+    `<option ${student && student.class === c ? 'selected' : ''}>${c}</option>`
+  ).join('');
+
+  const html = `
+    <div class="form">
+      <div class="formgrid">
+        <div>
+          <label>کد دانش‌آموزی *</label>
+          <input id="stf_student_code" value="${student?.code || ''}" placeholder="مثلاً 2841025624">
+        </div>
+        <div>
+          <label>نام *</label>
+          <input id="stf_student_name" value="${student?.name || ''}" placeholder="نام">
+        </div>
+        <div>
+          <label>نام خانوادگی *</label>
+          <input id="stf_student_family" value="${student?.family || ''}" placeholder="نام خانوادگی">
+        </div>
+        <div>
+          <label>پایه *</label>
+          <select id="stf_student_grade">${gradeOptions}</select>
+        </div>
+        <div>
+          <label>کلاس *</label>
+          <select id="stf_student_class">${classOptions}</select>
+        </div>
+        <div>
+          <label>کد ملی</label>
+          <input id="stf_student_national" value="${student?.national || ''}" placeholder="۱۰ رقم">
+        </div>
+        <div>
+          <label>شماره موبایل *</label>
+          <input id="stf_student_phone" value="${student?.phone || ''}" placeholder="0912...">
+        </div>
+        <div>
+          <label>تاریخ تولد</label>
+          <input id="stf_student_birth" value="${student?.birthDate || ''}" placeholder="1385/05/12">
+        </div>
+        <div>
+          <label>شهریه (ریال)</label>
+          <input type="number" id="stf_student_tuition" value="${student?.tuition || 0}" min="0">
+        </div>
+        <div>
+          <label>تخفیف (ریال)</label>
+          <input type="number" id="stf_student_discount" value="${student?.discount || 0}" min="0">
+        </div>
+      </div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="stf_student_save">💾 ${isEdit ? 'ذخیره تغییرات' : 'ثبت دانش‌آموز'}</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal(isEdit ? '✏️ ویرایش دانش‌آموز' : '👩🏻‍🎓 ثبت دانش‌آموز جدید', html);
+
+  document.getElementById('stf_student_save').addEventListener('click', async () => {
+    const code = v('stf_student_code').trim();
+    const name = v('stf_student_name').trim();
+    const family = v('stf_student_family').trim();
+    const grade = v('stf_student_grade');
+    const cls = v('stf_student_class');
+    const national = v('stf_student_national').trim();
+    const phone = v('stf_student_phone').trim();
+    const birth = v('stf_student_birth').trim();
+    const tuition = parseFloat(v('stf_student_tuition')) || 0;
+    const discount = parseFloat(v('stf_student_discount')) || 0;
+
+    if (!code) { toast('کد دانش‌آموزی الزامی است', 'warning'); return; }
+    if (!name) { toast('نام الزامی است', 'warning'); return; }
+    if (!family) { toast('نام خانوادگی الزامی است', 'warning'); return; }
+    if (!phone) { toast('شماره موبایل الزامی است', 'warning'); return; }
+
+    const payload = {
+      code,
+      name,
+      family,
+      grade,
+      class_name: cls,
+      national: national || null,
+      phone,
+      father_phone: phone,
+      birth_date: birth || null,
+      tuition,
+      discount
+    };
+
+    try {
+      let error;
+      if (isEdit) {
+        const res = await sb.from('students').update(payload).eq('id', studentId);
+        error = res.error;
+      } else {
+        const res = await sb.from('students').insert(payload);
+        error = res.error;
+      }
+      if (error) throw error;
+
+      toast(isEdit ? '✅ تغییرات ذخیره شد' : '✅ دانش‌آموز ثبت شد', 'success');
+      document.getElementById('modal').classList.remove('show');
+      await loadData();
+      renderStudents();
+      populateRcStudentSelect();
+    } catch(e) {
+      toast('خطا: ' + (e.message || e), 'error');
+      console.error('student save error:', e);
+    }
+  });
+}
+
 function renderStudents() {
   const search = (v('studentSearch') || '').toLowerCase();
   const gradeF = v('gradeFilter');
@@ -5798,6 +5924,13 @@ function bindFilterEvents() {
     if (el) el.addEventListener('input', renderTeacherGrades);
   });
 }
+  function bindStudentEvents() {
+  const btnNew = document.getElementById('btnNewStudent');
+  if (btnNew) {
+    btnNew.addEventListener('click', () => openStudentForm(null));
+  }
+}
+
 function bindStaffEvents() {
   const btnNew = document.getElementById('btnNewStaff');
   if (btnNew) {
@@ -6035,6 +6168,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   bindTeacherEvents();
     bindStaffEvents();
     bindCrisisButton();
+    bindStudentEvents();
     bindLogoClick();
   loadSchoolLogo();
   await checkExistingSession();
