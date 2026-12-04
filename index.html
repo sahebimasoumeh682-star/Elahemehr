@@ -4638,6 +4638,135 @@ async function deleteStaff(id) {
 /* ============================================================
    Checks
 ============================================================ */
+  /* ============================================================
+   📝 فرم ثبت/ویرایش چک
+============================================================ */
+
+function openCheckForm(checkId) {
+  const isEdit = !!checkId;
+  const check = isEdit ? db.checks.find(x => x.id == checkId) : null;
+  if (isEdit && !check) { toast('چک یافت نشد', 'error'); return; }
+
+  // لیست دانش‌آموزان
+  const studentOptions = db.students
+    .slice()
+    .sort((a, b) => (a.family || '').localeCompare(b.family || '', 'fa'))
+    .map(s => `<option value="${s.id}" ${check && check.studentId == s.id ? 'selected' : ''}>${s.name || ''} ${s.family || ''} — ${s.grade || ''} ${s.class || ''}</option>`)
+    .join('');
+
+  // بانک‌ها
+  const banks = ['ملی','صادرات','تجارت','ملت','سپه','پاسارگاد','پارسیان','سامان','رفاه','کشاورزی','مسکن','سایر'];
+  const bankOptions = banks.map(b => 
+    `<option ${check && check.bankName === b ? 'selected' : ''}>${b}</option>`
+  ).join('');
+
+  // وضعیت
+  const statuses = { pending: 'در جریان', collected: 'وصول شده', returned: 'برگشتی' };
+  const statusOptions = Object.entries(statuses).map(([k, v]) => 
+    `<option value="${k}" ${check && check.status === k ? 'selected' : ''}>${v}</option>`
+  ).join('');
+
+  const html = `
+    <div class="form">
+      <div class="formgrid">
+        <div>
+          <label>شماره چک *</label>
+          <input id="chk_number" value="${check?.checkNumber || ''}" placeholder="مثلاً 123456">
+        </div>
+        <div>
+          <label>بانک *</label>
+          <select id="chk_bank">${bankOptions}</select>
+        </div>
+        <div>
+          <label>صاحب چک *</label>
+          <input id="chk_holder" value="${check?.holderName || ''}" placeholder="نام صاحب حساب">
+        </div>
+        <div class="full">
+          <label>دانش‌آموز مرتبط *</label>
+          <select id="chk_student" style="width:100%">
+            <option value="">— انتخاب دانش‌آموز —</option>
+            ${studentOptions}
+          </select>
+        </div>
+        <div>
+          <label>مبلغ (ریال) *</label>
+          <input type="number" id="chk_amount" value="${check?.amount || ''}" min="0" placeholder="مثلاً 5000000">
+        </div>
+        <div>
+          <label>تاریخ صدور</label>
+          <input id="chk_issue" value="${check?.issueDate || today()}" placeholder="1404/01/01">
+        </div>
+        <div>
+          <label>تاریخ سررسید *</label>
+          <input id="chk_due" value="${check?.dueDate || ''}" placeholder="1404/02/01">
+        </div>
+        <div>
+          <label>وضعیت</label>
+          <select id="chk_status">${statusOptions}</select>
+        </div>
+      </div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="chk_save">💾 ${isEdit ? 'ذخیره تغییرات' : 'ثبت چک'}</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal(isEdit ? '✏️ ویرایش چک' : '📝 ثبت چک جدید', html);
+
+  document.getElementById('chk_save').addEventListener('click', async () => {
+    const checkNumber = v('chk_number').trim();
+    const bankName = v('chk_bank');
+    const holderName = v('chk_holder').trim();
+    const studentId = v('chk_student');
+    const amount = parseFloat(v('chk_amount')) || 0;
+    const issueDate = v('chk_issue');
+    const dueDate = v('chk_due').trim();
+    const status = v('chk_status');
+
+    if (!checkNumber) { toast('شماره چک الزامی است', 'warning'); return; }
+    if (!holderName) { toast('نام صاحب چک الزامی است', 'warning'); return; }
+    if (!studentId) { toast('دانش‌آموز را انتخاب کنید', 'warning'); return; }
+    if (amount <= 0) { toast('مبلغ باید بیشتر از ۰ باشد', 'warning'); return; }
+    if (!dueDate) { toast('تاریخ سررسید الزامی است', 'warning'); return; }
+
+    const payload = {
+      check_number: checkNumber,
+      bank_name: bankName,
+      holder_name: holderName,
+      student_id: parseInt(studentId),
+      amount,
+      issue_date: issueDate || today(),
+      due_date: dueDate,
+      status
+    };
+
+    try {
+      let error;
+      if (isEdit) {
+        const res = await sb.from('checks').update(payload).eq('id', checkId);
+        error = res.error;
+      } else {
+        const res = await sb.from('checks').insert(payload);
+        error = res.error;
+      }
+      if (error) throw error;
+
+      toast(isEdit ? '✅ تغییرات ذخیره شد' : '✅ چک ثبت شد', 'success');
+      document.getElementById('modal').classList.remove('show');
+      await loadData();
+      renderChecks();
+    } catch(e) {
+      toast('خطا: ' + translateError(e), 'error');
+      console.error('check save error:', e);
+    }
+  });
+}
+
+function editCheck(id) {
+  openCheckForm(id);
+}
+
 function renderChecks() {
   const search = (v('checkSearch') || '').toLowerCase();
   const statusF = v('checkStatusFilter');
@@ -4676,8 +4805,9 @@ function renderChecks() {
       <td>${c.issueDate || '-'}</td>
       <td>${c.dueDate || '-'}</td>
       <td><span class="badge ${cls}">${label}</span></td>
-      <td>
+            <td>
         <div class="actions">
+          <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editCheck(${c.id})">✏️</button>
           <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deleteCheck(${c.id})">🗑</button>
         </div>
       </td>
@@ -6037,6 +6167,13 @@ function bindFilterEvents() {
     if (el) el.addEventListener('input', renderTeacherGrades);
   });
 }
+  function bindCheckEvents() {
+  const btnNew = document.getElementById('btnNewCheck');
+  if (btnNew) {
+    btnNew.addEventListener('click', () => openCheckForm(null));
+  }
+}
+
   function bindPaymentEvents() {
   const btnNew = document.getElementById('btnNewPayment');
   if (btnNew) {
@@ -6294,6 +6431,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bindCrisisButton();
     bindStudentEvents();
     bindPaymentEvents();
+    bindCheckEvents();
     bindLogoClick();
   loadSchoolLogo();
   await checkExistingSession();
