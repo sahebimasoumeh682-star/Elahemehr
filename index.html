@@ -1165,32 +1165,53 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
 </section>
 
 <section class="page" id="grades">
-  <div class="section-head">
-    <h2>📚 مدیریت نمرات</h2>
-    <div class="actions">
-      <button class="btn green" id="btnNewSubject">➕ افزودن درس</button>
-      <button class="btn primary" id="btnNewGrade">ثبت نمره +</button>
+  <!-- ⭐ مرحله ۱: لیست کلاس‌ها -->
+  <div id="gradesClassListView">
+    <div class="section-head">
+      <h2>📚 مدیریت نمرات</h2>
+      <div class="actions">
+        <button class="btn green" id="btnNewSubject">➕ افزودن درس</button>
+        <button class="btn primary" id="btnNewGrade">ثبت نمره +</button>
+      </div>
+    </div>
+    <div class="card">
+      <p style="color:var(--muted);font-size:13.5px;line-height:1.9;margin:0 0 18px">
+        💡 برای مشاهده‌ی نمرات، روی یکی از کلاس‌های زیر کلیک کنید.
+      </p>
+      <div id="gradesClassCards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px"></div>
     </div>
   </div>
-  <div class="card" style="margin-bottom:18px">
-    <div class="filters">
-      <input id="gradeStudentSearch" placeholder="🔍 جستجوی دانش‌آموز...">
-      <select id="gradeTermFilter"><option value="">همه ترم‌ها</option><option>ترم اول</option><option>ترم دوم</option><option>پایان سال</option></select>
-      <select id="gradeSubjectFilter"><option value="">همه دروس</option></select>
-      <select id="gradeClassFilter">
-        <option value="">همه کلاس‌ها</option>
-        <option>هفتم</option><option>هشتم</option><option>نهم</option>
-        <option>دهم انسانی</option><option>دهم تجربی</option><option>دهم ریاضی</option>
-        <option>یازدهم انسانی</option><option>یازدهم تجربی</option><option>یازدهم ریاضی</option>
-        <option>دوازدهم انسانی</option><option>دوازدهم تجربی</option><option>دوازدهم ریاضی</option>
-      </select>
+
+  <!-- ⭐ مرحله ۲: جزئیات یک کلاس -->
+  <div id="gradesClassDetailView" style="display:none">
+    <div class="section-head">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <button class="btn blue" id="btnBackToClassList" style="padding:10px 16px">◀ بازگشت به کلاس‌ها</button>
+        <h2 id="gradesClassTitle" style="margin:0">نمرات کلاس</h2>
+      </div>
+      <div class="actions">
+        <button class="btn green" id="btnNewSubject2">➕ افزودن درس</button>
+        <button class="btn primary" id="btnNewGrade2">ثبت نمره +</button>
+      </div>
     </div>
-    <div class="grades-summary" id="gradesSummary"></div>
-    <div class="table-wrap">
-      <table class="table">
-        <thead><tr><th>دانش‌آموز</th><th>پایه</th><th>درس</th><th>ترم</th><th>نوع</th><th>نمره</th><th>از</th><th>تاریخ</th><th>دبیر</th><th>عملیات</th></tr></thead>
-        <tbody id="gradesTable"></tbody>
-      </table>
+    <div class="card">
+      <div class="filters">
+        <input id="gradeStudentSearch" placeholder="🔍 جستجوی دانش‌آموز...">
+        <select id="gradeTermFilter">
+          <option value="">همه ترم‌ها</option>
+          <option>ترم اول</option>
+          <option>ترم دوم</option>
+          <option>پایان سال</option>
+        </select>
+        <select id="gradeSubjectFilter"><option value="">همه دروس</option></select>
+      </div>
+      <div class="grades-summary" id="gradesSummary"></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>دانش‌آموز</th><th>پایه/کلاس</th><th>درس</th><th>ترم</th><th>نوع</th><th>نمره</th><th>از</th><th>تاریخ</th><th>دبیر</th><th>عملیات</th></tr></thead>
+          <tbody id="gradesTable"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </section>
@@ -1769,6 +1790,7 @@ let activeChatType = 'student';
 let currentCalendarYear = null;
 let currentCalendarMonth = null;
 let __checkStudentId = null;
+  let activeGradeClass = null; // کلاس انتخاب‌شده در صفحه مدیریت نمرات
   let currentSchoolLogo = null; // لوگوی مدرسه (Base64)
 
 let db = {
@@ -4032,7 +4054,7 @@ function showPage(pageId) {
   if (pageId === 'dashboard') renderDashboard();
   if (pageId === 'students') renderStudents();
   if (pageId === 'payments') renderPayments();
-  if (pageId === 'grades') renderGrades();
+   if (pageId === 'grades') showGradesClassList();
   if (pageId === 'attendance') renderAttendance();
   if (pageId === 'staff') renderStaff();
   if (pageId === 'checks') renderChecks();
@@ -4637,26 +4659,118 @@ function openGradeForm() {
     }
   });
 }
+/* ============================================================
+   📚 مدیریت نمرات — مرحله ۱ (کلاس‌ها) و مرحله ۲ (جزئیات)
+============================================================ */
+
+function showGradesClassList() {
+  activeGradeClass = null;
+  const listView = document.getElementById('gradesClassListView');
+  const detailView = document.getElementById('gradesClassDetailView');
+  if (listView) listView.style.display = 'block';
+  if (detailView) detailView.style.display = 'none';
+  renderGradesClassCards();
+}
+
+function showGradesClassDetail(grade) {
+  activeGradeClass = grade;
+  const listView = document.getElementById('gradesClassListView');
+  const detailView = document.getElementById('gradesClassDetailView');
+  if (listView) listView.style.display = 'none';
+  if (detailView) detailView.style.display = 'block';
+  const title = document.getElementById('gradesClassTitle');
+  if (title) title.textContent = `📚 نمرات کلاس ${grade}`;
+  renderGrades();
+}
+
+function renderGradesClassCards() {
+  const container = document.getElementById('gradesClassCards');
+  if (!container) return;
+
+  // پیدا کردن همه‌ی کلاس‌هایی که دانش‌آموز دارن
+  const gradeMap = {};
+  db.students.forEach(s => {
+    const g = s.grade || '-';
+    if (!gradeMap[g]) gradeMap[g] = { grade: g, students: [], gradesCount: 0 };
+    gradeMap[g].students.push(s);
+  });
+
+  // شمارش نمرات هر کلاس
+  db.grades.forEach(gr => {
+    const sid = gr.student_id || gr.studentId;
+    const s = studentById(sid);
+    if (!s) return;
+    const g = s.grade || '-';
+    if (gradeMap[g]) gradeMap[g].gradesCount++;
+  });
+
+  const grades = Object.values(gradeMap).sort((a, b) => {
+    const order = ['هفتم','هشتم','نهم','دهم انسانی','دهم تجربی','دهم ریاضی',
+      'یازدهم انسانی','یازدهم تجربی','یازدهم ریاضی',
+      'دوازدهم انسانی','دوازدهم تجربی','دوازدهم ریاضی'];
+    return order.indexOf(a.grade) - order.indexOf(b.grade);
+  });
+
+  if (!grades.length) {
+    container.innerHTML = '<div class="empty">هیچ دانش‌آموزی در سیستم ثبت نشده است</div>';
+    return;
+  }
+
+  container.innerHTML = grades.map(g => {
+    const studentCount = g.students.length;
+    const gradesCount = g.gradesCount;
+    const paidCount = g.students.filter(s => balance(s) <= 0).length;
+    return `
+      <div onclick="showGradesClassDetail('${g.grade}')" style="padding:18px;background:linear-gradient(135deg,#fff,#fafbff);border:2px solid var(--line);border-radius:16px;cursor:pointer;transition:all 0.25s;box-shadow:var(--shadow-sm)" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='var(--shadow-lg)';this.style.borderColor='var(--primary)'" onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='var(--shadow-sm)';this.style.borderColor='var(--line)'">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-size:20px;font-weight:800">📚</div>
+          <div style="font-size:16px;font-weight:900;color:var(--primary-dark)">${g.grade}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted);font-weight:600">
+          <div>👩🏻‍🎓 ${studentCount} دانش‌آموز</div>
+          <div>📝 ${gradesCount} نمره ثبت‌شده</div>
+          <div>✅ ${paidCount} تسویه‌شده</div>
+        </div>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);text-align:center;font-size:12px;font-weight:700;color:var(--primary)">مشاهده نمرات ←</div>
+      </div>
+    `;
+  }).join('');
+}
 
 function renderGrades() {
+  // اگه کلاسی انتخاب نشده، فقط کارت‌ها رو نشون بده
+  if (!activeGradeClass) {
+    renderGradesClassCards();
+    return;
+  }
+
   const search = (v('gradeStudentSearch') || '').toLowerCase();
   const termF = v('gradeTermFilter');
   const subjF = v('gradeSubjectFilter');
-  const classF = v('gradeClassFilter');
 
   let list = db.grades.filter(g => {
     const s = studentById(g.student_id || g.studentId);
-    if (search && !(`${s?.name || ''} ${s?.family || ''}`).toLowerCase().includes(search)) return false;
+    if (!s) return false;
+    // ⭐ فقط دانش‌آموزان کلاس انتخاب‌شده
+    if (s.grade !== activeGradeClass) return false;
+    if (search && !(`${s.name || ''} ${s.family || ''}`).toLowerCase().includes(search)) return false;
     if (termF && g.term !== termF) return false;
     if (subjF && g.subject !== subjF) return false;
-    if (classF && s?.grade !== classF) return false;
     return true;
+  }).sort((a, b) => {
+    const da = String(a.date || a.exam_date || a.created_at || '');
+    const db2 = String(b.date || b.exam_date || b.created_at || '');
+    return db2.localeCompare(da);
   });
 
-  const avgAll = list.length ? list.reduce((sum, g) => sum + ((+g.score || 0) / (+g.max_score || 20)) * 20, 0) / list.length : 0;
+  const avgAll = list.length ? list.reduce((sum, g) => {
+    if (g.is_absent) return sum;
+    return sum + ((+g.score || 0) / (+g.max_score || 20)) * 20;
+  }, 0) / list.filter(g => !g.is_absent).length : 0;
+
   const summaryHTML = `
     <div class="card"><div class="gs-label">تعداد کل نمرات</div><div class="gs-value">${list.length}</div></div>
-    <div class="card"><div class="gs-label">میانگین کلی</div><div class="gs-value" style="color:var(--primary-dark)">${avgAll.toFixed(2)}</div></div>
+    <div class="card"><div class="gs-label">میانگین کلاس</div><div class="gs-value" style="color:var(--primary-dark)">${avgAll.toFixed(2)}</div></div>
     <div class="card"><div class="gs-label">تعداد دروس</div><div class="gs-value">${new Set(list.map(g => g.subject)).size}</div></div>
     <div class="card"><div class="gs-label">تعداد دانش‌آموزان</div><div class="gs-value">${new Set(list.map(g => g.student_id || g.studentId)).size}</div></div>`;
   const sumEl = document.getElementById('gradesSummary');
@@ -4665,21 +4779,28 @@ function renderGrades() {
   const tbody = document.getElementById('gradesTable');
   if (!tbody) return;
   if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="10" class="empty">نمره‌ای یافت نشد</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="10" class="empty">برای کلاس ${activeGradeClass} نمره‌ای ثبت نشده است</td></tr>`;
     return;
   }
   tbody.innerHTML = list.map(g => {
     const s = studentById(g.student_id || g.studentId);
-    const cls = gradeClass(+g.score || 0, +g.max_score || 20);
+    const isAbsent = g.is_absent;
+    let scoreCell;
+    if (isAbsent) {
+      scoreCell = `<span class="grade-badge" style="background:#fee2e2;color:#991b1b">غایب</span>`;
+    } else {
+      const cls = gradeClass(+g.score || 0, +g.max_score || 20);
+      scoreCell = `<span class="grade-badge ${cls}">${g.score}</span>`;
+    }
     return `<tr>
       <td>${s ? `${s.name} ${s.family}` : '-'}</td>
-      <td>${s?.grade || '-'}</td>
+      <td>${s?.grade || '-'} / ${s?.class || '-'}</td>
       <td>${g.subject || '-'}</td>
       <td>${g.term || '-'}</td>
       <td>${g.exam_type || g.type || '-'}</td>
-      <td><span class="grade-badge ${cls}">${g.score}</span></td>
+      <td>${scoreCell}</td>
       <td>${g.max_score || 20}</td>
-      <td>${g.date || '-'}</td>
+      <td>${g.date || g.exam_date || '-'}</td>
       <td>${g.teacher_name || '-'}</td>
       <td>
         <div class="actions">
@@ -4689,7 +4810,6 @@ function renderGrades() {
     </tr>`;
   }).join('');
 }
-
 async function deleteGrade(id) {
   if (!confirm('حذف این نمره؟')) return;
   const { error } = await sb.from('grades').delete().eq('id', id);
@@ -6457,14 +6577,27 @@ function bindFilterEvents() {
   });
 }
   function bindGradeEvents() {
+  // دکمه‌های مرحله ۱ (لیست کلاس‌ها)
   const btnNewSubject = document.getElementById('btnNewSubject');
-  if (btnNewSubject) {
-    btnNewSubject.addEventListener('click', openSubjectForm);
-  }
+  if (btnNewSubject) btnNewSubject.addEventListener('click', openSubjectForm);
   const btnNewGrade = document.getElementById('btnNewGrade');
-  if (btnNewGrade) {
-    btnNewGrade.addEventListener('click', openGradeForm);
-  }
+  if (btnNewGrade) btnNewGrade.addEventListener('click', openGradeForm);
+
+  // دکمه‌های مرحله ۲ (جزئیات کلاس)
+  const btnNewSubject2 = document.getElementById('btnNewSubject2');
+  if (btnNewSubject2) btnNewSubject2.addEventListener('click', openSubjectForm);
+  const btnNewGrade2 = document.getElementById('btnNewGrade2');
+  if (btnNewGrade2) btnNewGrade2.addEventListener('click', openGradeForm);
+
+  // دکمه بازگشت
+  const btnBack = document.getElementById('btnBackToClassList');
+  if (btnBack) btnBack.addEventListener('click', showGradesClassList);
+
+  // فیلترها
+  ['gradeStudentSearch', 'gradeTermFilter', 'gradeSubjectFilter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', renderGrades);
+  });
 }
 
   function bindCheckEvents() {
