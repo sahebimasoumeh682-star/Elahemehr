@@ -4189,7 +4189,9 @@ async function deleteStudent(id) {
   populateRcStudentSelect();
 }
 
-function editStudent(id) { toast('ویرایش دانش‌آموز (به زودی)'); }
+function editStudent(id) {
+  openStudentForm(id);
+}
 
 /* ============================================================
    Payments
