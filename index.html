@@ -4196,6 +4196,117 @@ function editStudent(id) {
 /* ============================================================
    Payments
 ============================================================ */
+  /* ============================================================
+   💳 فرم ثبت/ویرایش پرداخت
+============================================================ */
+
+function openPaymentForm(paymentId) {
+  const isEdit = !!paymentId;
+  const payment = isEdit ? db.payments.find(x => x.id == paymentId) : null;
+  if (isEdit && !payment) { toast('پرداخت یافت نشد', 'error'); return; }
+
+  // لیست دانش‌آموزان
+  const studentOptions = db.students
+    .slice()
+    .sort((a, b) => (a.family || '').localeCompare(b.family || '', 'fa'))
+    .map(s => `<option value="${s.id}" ${payment && payment.studentId == s.id ? 'selected' : ''}>${s.name || ''} ${s.family || ''} — ${s.grade || ''} ${s.class || ''} (کد: ${s.code || '-'})</option>`)
+    .join('');
+
+  const methods = ['کارتخوان','کارت به کارت','واریز بانکی','نقدی','چک','سایر'];
+  const methodOptions = methods.map(m => 
+    `<option ${payment && payment.method === m ? 'selected' : ''}>${m}</option>`
+  ).join('');
+
+  const html = `
+    <div class="form">
+      <div class="formgrid">
+        <div class="full">
+          <label>دانش‌آموز *</label>
+          <select id="pay_student" style="width:100%">
+            <option value="">— انتخاب دانش‌آموز —</option>
+            ${studentOptions}
+          </select>
+        </div>
+        <div>
+          <label>مبلغ (ریال) *</label>
+          <input type="number" id="pay_amount" value="${payment?.amount || ''}" min="0" placeholder="مثلاً 5000000">
+        </div>
+        <div>
+          <label>تاریخ</label>
+          <input id="pay_date" value="${payment?.date || today()}" placeholder="1404/01/01">
+        </div>
+        <div>
+          <label>روش پرداخت *</label>
+          <select id="pay_method">${methodOptions}</select>
+        </div>
+        <div>
+          <label>شماره رسید</label>
+          <input id="pay_receipt" value="${payment?.receipt || ''}" placeholder="مثلاً R-1001">
+        </div>
+        <div>
+          <label>شماره پیگیری</label>
+          <input id="pay_tracking" value="${payment?.tracking || ''}" placeholder="شماره پیگیری بانکی">
+        </div>
+        <div class="full">
+          <label>توضیحات</label>
+          <textarea id="pay_desc" placeholder="توضیحات اختیاری...">${payment?.desc || ''}</textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="pay_save">💾 ${isEdit ? 'ذخیره تغییرات' : 'ثبت پرداخت'}</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal(isEdit ? '✏️ ویرایش پرداخت' : '💳 ثبت پرداخت جدید', html);
+
+  document.getElementById('pay_save').addEventListener('click', async () => {
+    const studentId = v('pay_student');
+    const amount = parseFloat(v('pay_amount')) || 0;
+    const date = v('pay_date');
+    const method = v('pay_method');
+    const receipt = v('pay_receipt').trim();
+    const tracking = v('pay_tracking').trim();
+    const desc = v('pay_desc').trim();
+
+    if (!studentId) { toast('دانش‌آموز را انتخاب کنید', 'warning'); return; }
+    if (amount <= 0) { toast('مبلغ باید بیشتر از ۰ باشد', 'warning'); return; }
+    if (!method) { toast('روش پرداخت را انتخاب کنید', 'warning'); return; }
+
+    const payload = {
+      student_id: parseInt(studentId),
+      amount,
+      payment_date: date || today(),
+      method,
+      receipt: receipt || null,
+      tracking: tracking || null,
+      description: desc || null
+    };
+
+    try {
+      let error;
+      if (isEdit) {
+        const res = await sb.from('payments').update(payload).eq('id', paymentId);
+        error = res.error;
+      } else {
+        const res = await sb.from('payments').insert(payload);
+        error = res.error;
+      }
+      if (error) throw error;
+
+      toast(isEdit ? '✅ تغییرات ذخیره شد' : '✅ پرداخت ثبت شد', 'success');
+      document.getElementById('modal').classList.remove('show');
+      await loadData();
+      renderPayments();
+      renderStudents();
+    } catch(e) {
+      toast('خطا: ' + translateError(e), 'error');
+      console.error('payment save error:', e);
+    }
+  });
+}
+
 function renderPayments() {
   const search = (v('paymentSearch') || '').toLowerCase();
   const methodF = v('paymentMethodFilter');
@@ -5926,6 +6037,17 @@ function bindFilterEvents() {
     if (el) el.addEventListener('input', renderTeacherGrades);
   });
 }
+  function bindPaymentEvents() {
+  const btnNew = document.getElementById('btnNewPayment');
+  if (btnNew) {
+    btnNew.addEventListener('click', () => openPaymentForm(null));
+  }
+  const btnOpen = document.getElementById('btnOpenPayment');
+  if (btnOpen) {
+    btnOpen.addEventListener('click', () => openPaymentForm(null));
+  }
+}
+
   function bindStudentEvents() {
   const btnNew = document.getElementById('btnNewStudent');
   if (btnNew) {
@@ -6171,6 +6293,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bindStaffEvents();
     bindCrisisButton();
     bindStudentEvents();
+    bindPaymentEvents();
     bindLogoClick();
   loadSchoolLogo();
   await checkExistingSession();
