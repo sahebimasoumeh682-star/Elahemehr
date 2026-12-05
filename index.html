@@ -6153,6 +6153,7 @@ function openTeacherBulkGradeModal() {
         <button class="btn" id="tbg_markAllPresent" style="background:#d1fae5;color:#065f46">✅ همه حاضر</button>
         <button class="btn" id="tbg_markAllAbsent" style="background:#fee2e2;color:#991b1b">❌ همه غایب</button>
         <button class="btn" id="tbg_clearAll" style="background:#f1f5f9;color:#475569">🗑️ پاک کردن همه</button>
+                <button class="btn" id="tbg_allTwenty" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff">💯 همه ۲۰</button>
       </div>
       <div id="tbg_studentList" style="margin-top:16px;max-height:420px;overflow-y:auto"></div>
       <div id="tbg_debugMsg" style="margin-top:12px;padding:10px;background:#fef3c7;border-radius:8px;font-size:12px;display:none"></div>
@@ -6240,7 +6241,33 @@ function openTeacherBulkGradeModal() {
     document.querySelectorAll('.tbg-absent-checkbox').forEach(cb => cb.checked = false);
     document.querySelectorAll('.tbg-status-cell').forEach(c => c.innerHTML = '<span style="color:#94a3b8">—</span>');
   });
-
+  document.getElementById('tbg_allTwenty').addEventListener('click', () => {
+    const listEl = document.getElementById('tbg_studentList');
+    if (!listEl) return;
+    
+    listEl.querySelectorAll('tr').forEach(tr => {
+      const scoreInput = tr.querySelector('.tbg-score-input');
+      const absentCb = tr.querySelector('.tbg-absent-checkbox');
+      const statusCell = tr.querySelector('.tbg-status-cell');
+      if (!scoreInput) return;
+      
+      // اگه غایب بود، تیکش رو بردار
+      if (absentCb && absentCb.checked) {
+        absentCb.checked = false;
+        scoreInput.disabled = false;
+      }
+      
+      // نمره ۲۰ رو بذار
+      scoreInput.value = 20;
+      
+      // وضعیت رو آپدیت کن
+      if (statusCell) {
+        statusCell.innerHTML = '<span style="color:#059669;font-weight:700">✅ 20</span>';
+      }
+    });
+    
+    toast('✅ نمره ۲۰ برای همه دانش‌آموزان تنظیم شد', 'success');
+  });
   document.getElementById('tbg_save').addEventListener('click', async () => {
     const debugEl = document.getElementById('tbg_debugMsg');
     debugEl.style.display = 'block';
