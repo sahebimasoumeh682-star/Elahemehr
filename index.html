@@ -6123,12 +6123,10 @@ function openTeacherNewGradeModal() {
       toast('خطا: ' + e.message, 'error');
     }
   });
-}
-
-function openTeacherBulkGradeModal() {
+}function openTeacherBulkGradeModal() {
   if (!currentTeacher) { toast('ابتدا وارد شوید', 'error'); return; }
 
-    // ⭐ فقط درس‌های خود استاد
+  // ⭐ فقط درس‌های خود استاد
   const teacherSubjects = (currentTeacher.subjects || '').split(',').map(x => x.trim()).filter(Boolean);
   let availableSubjects = teacherSubjects.length
     ? teacherSubjects
@@ -6137,24 +6135,50 @@ function openTeacherBulkGradeModal() {
     availableSubjects = ['ریاضی','فارسی','انگلیسی','علوم','قرآن'];
   }
   const subjectOptions = availableSubjects.map(name => `<option value="${name}">${name}</option>`).join('');
+
   const gradeOptions = ['هفتم','هشتم','نهم','دهم انسانی','دهم تجربی','دهم ریاضی','یازدهم انسانی','یازدهم تجربی','یازدهم ریاضی','دوازدهم انسانی','دوازدهم تجربی','دوازدهم ریاضی'].map(g => `<option>${g}</option>`).join('');
 
   const html = `
     <div class="form">
       <div class="formgrid">
-        <div><label>پایه / کلاس</label><select id="tbg_class">${gradeOptions}</select></div>
-        <div><label>درس</label><select id="tbg_subject">${subjectOptions || '<option value="">— درسی ثبت نشده —</option>'}</select></div>
-        <div><label>ترم</label><select id="tbg_term">${GRADE_TERMS.map(t => `<option>${t}</option>`).join('')}</select></div>
-        <div><label>نوع نمره</label><select id="tbg_type">${EXAM_TYPES.map(t => `<option>${t}</option>`).join('')}</select></div>
-        <div><label>از (حداکثر)</label><input type="number" id="tbg_max" value="20" min="1" max="100"></div>
-        <div><label>تاریخ</label><input type="text" id="tbg_date" value="${today()}"></div>
+        <div>
+          <label>پایه / کلاس</label>
+          <select id="tbg_class">${gradeOptions}</select>
+        </div>
+        <div>
+          <label>درس</label>
+          <select id="tbg_subject">${subjectOptions || '<option value="">— درسی ثبت نشده —</option>'}</select>
+        </div>
+        <div>
+          <label>ترم</label>
+          <select id="tbg_term">${GRADE_TERMS.map(t => `<option>${t}</option>`).join('')}</select>
+        </div>
+        <div>
+          <label>نوع نمره</label>
+          <select id="tbg_type">${EXAM_TYPES.map(t => `<option>${t}</option>`).join('')}</select>
+        </div>
+        <div>
+          <label>از (حداکثر)</label>
+          <input type="number" id="tbg_max" value="20" min="1" max="100">
+        </div>
       </div>
+
+      <div style="margin-top:16px;padding:12px;background:#eef2ff;border-radius:12px;border:2px solid var(--primary-light)">
+        <div style="font-size:13px;font-weight:800;color:var(--primary-dark);margin-bottom:10px">📅 تاریخ‌های آزمون (هر تاریخ رو فعال کن و نمره بده)</div>
+        <div id="tbg_datesList" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" id="tbg_newDateInput" placeholder="1404/01/15" style="padding:8px 12px;border:2px solid var(--line);border-radius:8px;font-size:13px;width:150px">
+          <button class="btn blue" id="tbg_addDateBtn" style="padding:8px 14px">+ افزودن تاریخ</button>
+        </div>
+      </div>
+
       <div class="filters" style="margin-top:12px;background:#eef2ff;padding:12px;border-radius:10px">
         <button class="btn" id="tbg_markAllPresent" style="background:#d1fae5;color:#065f46">✅ همه حاضر</button>
         <button class="btn" id="tbg_markAllAbsent" style="background:#fee2e2;color:#991b1b">❌ همه غایب</button>
         <button class="btn" id="tbg_clearAll" style="background:#f1f5f9;color:#475569">🗑️ پاک کردن همه</button>
-                <button class="btn" id="tbg_allTwenty" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff">💯 همه ۲۰</button>
+        <button class="btn" id="tbg_allTwenty" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff">💯 همه ۲۰</button>
       </div>
+
       <div id="tbg_studentList" style="margin-top:16px;max-height:420px;overflow-y:auto"></div>
       <div id="tbg_debugMsg" style="margin-top:12px;padding:10px;background:#fef3c7;border-radius:8px;font-size:12px;display:none"></div>
     </div>
@@ -6164,130 +6188,207 @@ function openTeacherBulkGradeModal() {
     </div>
   `;
 
-  openModal('📋 ثبت نمره گروهی — نمره یا غایب', html);
+  openModal('📋 ثبت نمره گروهی — چند تاریخ', html);
+
+  // ⭐ تاریخ‌های فعال
+  let activeDates = [today()];
+
+  function renderDatesList() {
+    const listEl = document.getElementById('tbg_datesList');
+    if (!listEl) return;
+    listEl.innerHTML = activeDates.map((d, i) => `
+      <div style="display:flex;align-items:center;gap:6px;padding:6px 10px;background:#fff;border:2px solid ${i === 0 ? 'var(--primary)' : 'var(--line)'};border-radius:8px">
+        <input type="checkbox" class="tbg-date-check" data-date="${d}" data-index="${i}" checked style="width:16px;height:16px;accent-color:var(--primary)">
+        <input type="text" class="tbg-date-input" data-index="${i}" value="${d}" style="width:100px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-size:12px">
+        <button class="tbg-date-remove" data-index="${i}" style="background:#fee2e2;color:#991b1b;border:0;border-radius:6px;padding:2px 6px;font-size:12px;cursor:pointer;font-weight:800">✕</button>
+      </div>
+    `).join('');
+
+    // رویدادها
+    listEl.querySelectorAll('.tbg-date-check').forEach(chk => {
+      chk.addEventListener('change', () => {
+        const idx = chk.dataset.index;
+        const input = listEl.querySelector(`.tbg-date-input[data-index="${idx}"]`);
+        if (input) {
+          input.disabled = !chk.checked;
+          input.style.opacity = chk.checked ? '1' : '0.4';
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.tbg-date-input').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const idx = inp.dataset.index;
+        activeDates[idx] = inp.value.trim();
+        renderStudentRows();
+        renderDatesList();
+      });
+    });
+
+    listEl.querySelectorAll('.tbg-date-remove').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (activeDates.length <= 1) { toast('حداقل یک تاریخ باید باشد', 'warning'); return; }
+        const idx = parseInt(btn.dataset.index);
+        activeDates.splice(idx, 1);
+        renderDatesList();
+        renderStudentRows();
+      });
+    });
+  }
+
+  function getActiveDateValues() {
+    const values = [];
+    document.querySelectorAll('.tbg-date-check').forEach(chk => {
+      if (chk.checked) {
+        const idx = chk.dataset.index;
+        const inp = document.querySelector(`.tbg-date-input[data-index="${idx}"]`);
+        if (inp && inp.value.trim()) values.push(inp.value.trim());
+      }
+    });
+    return values;
+  }
 
   function renderStudentRows() {
     const cls = document.getElementById('tbg_class').value;
     const students = db.students.filter(s => s.grade === cls).sort((a,b) => (a.family||'').localeCompare(b.family||'', 'fa'));
     const listEl = document.getElementById('tbg_studentList');
+    if (!listEl) return;
+
     if (!students.length) {
       listEl.innerHTML = '<div class="empty">دانش‌آموزی در این کلاس نیست</div>';
       return;
     }
+
+    const dates = getActiveDateValues();
+    if (!dates.length) {
+      listEl.innerHTML = '<div class="empty">حداقل یک تاریخ رو فعال کن</div>';
+      return;
+    }
+
+    // ساخت هدر جدول
+    const headerCols = dates.map(d => `<th style="min-width:90px;background:#dbeafe;color:#1e40af">${d}</th>`).join('');
+
+    // ساخت ردیف‌ها
+    const rowsHTML = students.map((s, i) => {
+      const dateCells = dates.map(d => `
+        <td style="padding:6px;text-align:center">
+          <input type="number" class="tbg-score-cell" data-student-id="${s.id}" data-date="${d}" min="0" max="100" step="0.25" style="width:70px;padding:6px;border:2px solid #e2e8f0;border-radius:8px;text-align:center;font-weight:700" placeholder="—">
+        </td>
+      `).join('');
+      return `<tr>
+        <td style="font-size:11px;color:#94a3b8">${i+1}</td>
+        <td style="font-weight:700;font-size:12.5px">${s.name} ${s.family}</td>
+        ${dateCells}
+      </tr>`;
+    }).join('');
+
     listEl.innerHTML = `<div class="table-wrap"><table class="table" style="min-width:auto">
-      <thead><tr><th>ردیف</th><th>دانش‌آموز</th><th>نمره</th><th>غایب</th><th>وضعیت</th></tr></thead>
-      <tbody>${students.map((s, i) => `<tr>
-        <td>${i+1}</td>
-        <td>${s.name} ${s.family}</td>
-        <td><input type="number" class="tbg-score-input" data-student-id="${s.id}" min="0" max="100" step="0.25" style="width:90px;padding:6px;border:2px solid #e2e8f0;border-radius:8px" placeholder="نمره"></td>
-        <td style="text-align:center"><input type="checkbox" class="tbg-absent-checkbox" data-student-id="${s.id}" style="width:22px;height:22px;cursor:pointer;accent-color:#dc2626"></td>
-        <td class="tbg-status-cell" data-student-id="${s.id}">—</td>
-      </tr>`).join('')}</tbody>
+      <thead>
+        <tr>
+          <th style="width:30px">#</th>
+          <th style="min-width:130px">دانش‌آموز</th>
+          ${headerCols}
+        </tr>
+      </thead>
+      <tbody>${rowsHTML}</tbody>
     </table></div>`;
 
-    listEl.querySelectorAll('.tbg-score-input').forEach(inp => {
-      inp.addEventListener('input', () => updateRowStatus(inp.dataset.studentId));
-    });
-    listEl.querySelectorAll('.tbg-absent-checkbox').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const sid = cb.dataset.studentId;
-        const scoreInput = listEl.querySelector(`.tbg-score-input[data-student-id="${sid}"]`);
-        if (cb.checked) {
-          scoreInput.value = '';
-          scoreInput.disabled = true;
+    // رویداد input
+    listEl.querySelectorAll('.tbg-score-cell').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const val = parseFloat(inp.value);
+        const max = parseFloat(document.getElementById('tbg_max').value) || 20;
+        if (!isNaN(val)) {
+          if (val < 0) inp.value = 0;
+          if (val > max) inp.value = max;
+          inp.style.background = '#ecfdf5';
         } else {
-          scoreInput.disabled = false;
+          inp.style.background = '#fff';
         }
-        updateRowStatus(sid);
       });
     });
   }
 
-  function updateRowStatus(sid) {
-    const listEl = document.getElementById('tbg_studentList');
-    const scoreInp = listEl.querySelector(`.tbg-score-input[data-student-id="${sid}"]`);
-    const absentCb = listEl.querySelector(`.tbg-absent-checkbox[data-student-id="${sid}"]`);
-    const statusCell = listEl.querySelector(`.tbg-status-cell[data-student-id="${sid}"]`);
-    if (!statusCell) return;
-    if (absentCb && absentCb.checked) {
-      statusCell.innerHTML = '<span style="color:#dc2626;font-weight:700">❌ غایب</span>';
-    } else if (scoreInp && scoreInp.value !== '') {
-      statusCell.innerHTML = `<span style="color:#059669;font-weight:700">✅ ${scoreInp.value}</span>`;
-    } else {
-      statusCell.innerHTML = '<span style="color:#94a3b8">—</span>';
-    }
-  }
-
-  document.getElementById('tbg_class').addEventListener('change', renderStudentRows);
+  // مقدار اولیه
+  renderDatesList();
   renderStudentRows();
 
+  // تغییر کلاس
+  document.getElementById('tbg_class').addEventListener('change', renderStudentRows);
+
+  // افزودن تاریخ
+  document.getElementById('tbg_addDateBtn').addEventListener('click', () => {
+    const inp = document.getElementById('tbg_newDateInput');
+    const val = inp.value.trim();
+    if (!val) { toast('تاریخ رو وارد کن', 'warning'); return; }
+    if (activeDates.includes(val)) { toast('این تاریخ قبلاً اضافه شده', 'warning'); return; }
+    activeDates.push(val);
+    inp.value = '';
+    renderDatesList();
+    renderStudentRows();
+  });
+
+  // همه حاضر
   document.getElementById('tbg_markAllPresent').addEventListener('click', () => {
-    document.querySelectorAll('.tbg-absent-checkbox').forEach(cb => {
-      if (cb.checked) { cb.checked = false; cb.dispatchEvent(new Event('change')); }
+    document.querySelectorAll('.tbg-score-cell').forEach(inp => {
+      inp.disabled = false;
+      inp.style.background = '#fff';
     });
+    toast('✅ همه می‌توانند نمره بگیرند', 'success');
   });
 
+  // همه غایب
   document.getElementById('tbg_markAllAbsent').addEventListener('click', () => {
-    document.querySelectorAll('.tbg-absent-checkbox').forEach(cb => {
-      if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+    document.querySelectorAll('.tbg-score-cell').forEach(inp => {
+      inp.value = '';
+      inp.style.background = '#fef2f2';
+      inp.disabled = true;
     });
+    toast('❌ همه غایب علامت خوردن (نمره پاک شد)', 'success');
   });
 
+  // پاک کردن همه
   document.getElementById('tbg_clearAll').addEventListener('click', () => {
-    document.querySelectorAll('.tbg-score-input').forEach(inp => {
+    document.querySelectorAll('.tbg-score-cell').forEach(inp => {
       inp.value = '';
       inp.disabled = false;
+      inp.style.background = '#fff';
     });
-    document.querySelectorAll('.tbg-absent-checkbox').forEach(cb => cb.checked = false);
-    document.querySelectorAll('.tbg-status-cell').forEach(c => c.innerHTML = '<span style="color:#94a3b8">—</span>');
+    toast('🗑️ همه پاک شد', 'success');
   });
+
+  // همه ۲۰
   document.getElementById('tbg_allTwenty').addEventListener('click', () => {
-    const listEl = document.getElementById('tbg_studentList');
-    if (!listEl) return;
-    
-    listEl.querySelectorAll('tr').forEach(tr => {
-      const scoreInput = tr.querySelector('.tbg-score-input');
-      const absentCb = tr.querySelector('.tbg-absent-checkbox');
-      const statusCell = tr.querySelector('.tbg-status-cell');
-      if (!scoreInput) return;
-      
-      // اگه غایب بود، تیکش رو بردار
-      if (absentCb && absentCb.checked) {
-        absentCb.checked = false;
-        scoreInput.disabled = false;
-      }
-      
-      // نمره ۲۰ رو بذار
-      scoreInput.value = 20;
-      
-      // وضعیت رو آپدیت کن
-      if (statusCell) {
-        statusCell.innerHTML = '<span style="color:#059669;font-weight:700">✅ 20</span>';
+    document.querySelectorAll('.tbg-score-cell').forEach(inp => {
+      if (!inp.disabled) {
+        inp.value = 20;
+        inp.style.background = '#ecfdf5';
       }
     });
-    
-    toast('✅ نمره ۲۰ برای همه دانش‌آموزان تنظیم شد', 'success');
+    toast('💯 نمره ۲۰ برای همه تنظیم شد', 'success');
   });
+
+  // ذخیره همه
   document.getElementById('tbg_save').addEventListener('click', async () => {
     const debugEl = document.getElementById('tbg_debugMsg');
     debugEl.style.display = 'block';
     debugEl.style.background = '#fef3c7';
-    debugEl.innerHTML = '🔍 بررسی اولیه...';
+    debugEl.innerHTML = '🔍 بررسی...';
 
     if (!sb) {
-      debugEl.innerHTML = '❌ <b>Supabase متصل نیست!</b>';
+      debugEl.innerHTML = '❌ Supabase متصل نیست';
       debugEl.style.background = '#fee2e2';
       return;
     }
     if (!currentTeacher) {
-      debugEl.innerHTML = '❌ <b>اطلاعات استاد لود نشده!</b>';
+      debugEl.innerHTML = '❌ اطلاعات استاد لود نشده';
       debugEl.style.background = '#fee2e2';
       return;
     }
 
     const subject = document.getElementById('tbg_subject').value;
     if (!subject) {
-      debugEl.innerHTML = '❌ <b>درس انتخاب نشده!</b>';
+      debugEl.innerHTML = '❌ درس انتخاب نشده';
       debugEl.style.background = '#fee2e2';
       return;
     }
@@ -6295,36 +6396,42 @@ function openTeacherBulkGradeModal() {
     const maxScore = parseFloat(document.getElementById('tbg_max').value) || 20;
     const term = document.getElementById('tbg_term').value;
     const examType = document.getElementById('tbg_type').value;
-    const examDate = document.getElementById('tbg_date').value || today();
+    const dates = getActiveDateValues();
+
+    if (!dates.length) {
+      debugEl.innerHTML = '❌ هیچ تاریخی فعال نیست';
+      debugEl.style.background = '#fee2e2';
+      return;
+    }
 
     const records = [];
     let absentCount = 0;
     let scoredCount = 0;
 
-    document.querySelectorAll('.tbg-absent-checkbox').forEach(cb => {
-      const sid = parseInt(cb.dataset.studentId);
-      const isAbsent = cb.checked;
-      const scoreInput = document.querySelector(`.tbg-score-input[data-student-id="${sid}"]`);
-      const scoreVal = scoreInput?.value;
+    document.querySelectorAll('.tbg-score-cell').forEach(inp => {
+      const sid = parseInt(inp.dataset.studentId);
+      const date = inp.dataset.date;
+      const val = inp.value.trim();
 
-           if (isAbsent) {
+      if (inp.disabled && !val) {
+        // غایب
         records.push({
           student_id: sid, subject, term, exam_type: examType,
-          score: null,
-          max_score: maxScore,
-          date: examDate, exam_date: examDate,
+          score: null, max_score: maxScore,
+          date, exam_date: date,
+          is_absent: true,
           teacher_name: `${currentTeacher.name || ''} ${currentTeacher.family || ''}`.trim(),
-          teacher_id: currentTeacher.id || null,
-          is_absent: true
+          teacher_id: currentTeacher.id || null
         });
         absentCount++;
-      } else if (scoreVal !== '' && scoreVal !== null && scoreVal !== undefined) {
-        const score = parseFloat(scoreVal);
+      } else if (val !== '') {
+        const score = parseFloat(val);
         if (isNaN(score)) return;
         if (score < 0 || score > maxScore) return;
         records.push({
-          student_id: sid, subject, term, exam_type: examType, score, max_score: maxScore,
-          date: examDate, exam_date: examDate,
+          student_id: sid, subject, term, exam_type: examType,
+          score, max_score: maxScore,
+          date, exam_date: date,
           teacher_name: `${currentTeacher.name || ''} ${currentTeacher.family || ''}`.trim(),
           teacher_id: currentTeacher.id || null
         });
