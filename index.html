@@ -933,6 +933,7 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
     <button data-page="incomes">📈 <span>درآمدها</span></button>
     <button data-page="expenses">📉 <span>هزینه‌ها</span></button>
     <button data-page="installments">📅 <span>اقساط</span></button>
+        <button data-page="studentFinance">💰 <span>امور مالی دانش‌آموز</span></button>
     <button data-page="discounts">🎁 <span>تخفیف‌ها</span></button>
     <button data-page="assets">🏫 <span>اموال مدرسه</span></button>
 
@@ -1480,6 +1481,23 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
       </table>
     </div>
   </div>
+</section>
+<section class="page" id="studentFinance">
+  <div class="section-head">
+    <h2>💰 امور مالی دانش‌آموز</h2>
+    <div class="actions">
+      <button class="btn blue" id="btnSfPrint" style="display:none">🖨 چاپ</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <div class="filters">
+      <input id="sfSearchInput" placeholder="🔍 جستجوی دانش‌آموز (نام یا کد)..." style="min-width:300px">
+    </div>
+    <div id="sfSearchResults"></div>
+  </div>
+
+  <div id="sfStudentDetail" style="display:none"></div>
 </section>
 
 <section class="page" id="installments">
@@ -4055,6 +4073,7 @@ function showPage(pageId) {
   if (pageId === 'students') renderStudents();
   if (pageId === 'payments') renderPayments();
    if (pageId === 'grades') showGradesClassList();
+    if (pageId === 'studentFinance') renderStudentFinance();
   if (pageId === 'attendance') renderAttendance();
   if (pageId === 'staff') renderStaff();
   if (pageId === 'checks') renderChecks();
@@ -4868,6 +4887,289 @@ function renderAttendance() {
 /* ============================================================
    Staff
 ============================================================ */
+  /* ============================================================
+   💰 امور مالی دانش‌آموز
+============================================================ */
+
+let activeFinanceStudent = null;
+
+function renderStudentFinance() {
+  const input = document.getElementById('sfSearchInput');
+  const resultsEl = document.getElementById('sfSearchResults');
+  const detailEl = document.getElementById('sfStudentDetail');
+  const printBtn = document.getElementById('btnSfPrint');
+  
+  if (!input || !resultsEl || !detailEl) return;
+
+  // اگه قبلاً دانش‌آموزی انتخاب شده، جزئیاتش رو نشون بده
+  if (activeFinanceStudent) {
+    renderFinanceDetail(activeFinanceStudent);
+    return;
+  }
+
+  // نمایش راهنما
+  resultsEl.innerHTML = '<div class="empty">👆 نام یا کد دانش‌آموز را جستجو کنید</div>';
+  detailEl.style.display = 'none';
+  if (printBtn) printBtn.style.display = 'none';
+}
+
+function searchFinanceStudent(query) {
+  const resultsEl = document.getElementById('sfSearchResults');
+  const detailEl = document.getElementById('sfStudentDetail');
+  if (!resultsEl) return;
+
+  const q = (query || '').toLowerCase().trim();
+  if (!q) {
+    resultsEl.innerHTML = '<div class="empty">👆 نام یا کد دانش‌آموز را جستجو کنید</div>';
+    detailEl.style.display = 'none';
+    return;
+  }
+
+  const list = db.students.filter(s => {
+    return `${s.name || ''} ${s.family || ''} ${s.code || ''} ${s.national || ''}`.toLowerCase().includes(q);
+  }).slice(0, 20);
+
+  if (!list.length) {
+    resultsEl.innerHTML = '<div class="empty">دانش‌آموزی یافت نشد</div>';
+    return;
+  }
+
+  resultsEl.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+    ${list.map(s => {
+      const total = finalTuition(s);
+      const paidAmt = paid(s);
+      const debt = balance(s);
+      const debtColor = debt > 0 ? '#dc2626' : '#059669';
+      return `
+        <div onclick="selectFinanceStudent(${s.id})" style="padding:14px;background:#fff;border:2px solid var(--line);border-radius:12px;cursor:pointer;transition:all 0.2s" onmouseover="this.style.borderColor='var(--primary)';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='var(--line)';this.style.transform='translateY(0)'">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:16px">${(s.name || '؟')[0]}</div>
+            <div>
+              <div style="font-weight:900;font-size:14px;color:var(--text)">${s.name} ${s.family}</div>
+              <div style="font-size:11px;color:var(--muted)">${s.grade || '-'} / ${s.class || '-'} — کد: ${s.code || '-'}</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px dashed var(--line);font-size:11.5px">
+            <span style="color:var(--muted)">مانده:</span>
+            <span style="font-weight:900;color:${debtColor}">${money(debt)}</span>
+          </div>
+        </div>
+      `;
+    }).join('')}
+  </div>`;
+  detailEl.style.display = 'none';
+}
+
+function selectFinanceStudent(id) {
+  const student = studentById(id);
+  if (!student) return;
+  activeFinanceStudent = student;
+  renderFinanceDetail(student);
+}
+
+function renderFinanceDetail(student) {
+  const detailEl = document.getElementById('sfStudentDetail');
+  const resultsEl = document.getElementById('sfSearchResults');
+  const printBtn = document.getElementById('btnSfPrint');
+  if (!detailEl) return;
+
+  resultsEl.innerHTML = `<div style="padding:10px;background:#eef2ff;border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <span style="font-weight:800;font-size:13px;color:var(--primary-dark)">👩🏻‍🎓 ${student.name} ${student.family} — ${student.grade || ''} / ${student.class || ''}</span>
+    <button class="btn red" style="padding:6px 12px;font-size:12px" onclick="closeFinanceDetail()">✕ بستن</button>
+  </div>`;
+
+  const total = finalTuition(student);
+  const paidAmt = paid(student);
+  const debt = balance(student);
+  const payPct = total > 0 ? Math.round((paidAmt / total) * 100) : 100;
+
+  // پرداخت‌ها
+  const payments = db.payments.filter(p => p.studentId == student.id).sort((a,b) => (b.date||'').localeCompare(a.date||''));
+  // چک‌ها
+  const checks = db.checks.filter(c => c.studentId == student.id);
+  // اقساط
+  const installments = db.installments.filter(i => i.studentId == student.id);
+  // تخفیف‌ها
+  const discounts = db.discounts.filter(d => d.studentId == student.id);
+
+  const paymentsHTML = payments.length ? `
+    <div class="table-wrap"><table class="table" style="min-width:auto">
+      <thead><tr><th>رسید</th><th>مبلغ</th><th>تاریخ</th><th>روش</th><th>پیگیری</th></tr></thead>
+      <tbody>${payments.map(p => `<tr>
+        <td>${p.receipt || '-'}</td>
+        <td style="color:#059669;font-weight:900">${money(p.amount)}</td>
+        <td>${p.date || '-'}</td>
+        <td>${p.method || '-'}</td>
+        <td>${p.tracking || '-'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+  ` : '<div class="empty">پرداختی ثبت نشده</div>';
+
+  const checksHTML = checks.length ? `
+    <div class="table-wrap"><table class="table" style="min-width:auto">
+      <thead><tr><th>شماره چک</th><th>بانک</th><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead>
+      <tbody>${checks.map(c => {
+        const [label, cls] = checkStatusLabel(c.status);
+        return `<tr>
+          <td>${c.checkNumber || '-'}</td>
+          <td>${c.bankName || '-'}</td>
+          <td style="font-weight:900">${money(c.amount)}</td>
+          <td>${c.dueDate || '-'}</td>
+          <td><span class="badge ${cls}">${label}</span></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+  ` : '<div class="empty">چکی ثبت نشده</div>';
+
+  const installmentsHTML = installments.length ? `
+    <div class="table-wrap"><table class="table" style="min-width:auto">
+      <thead><tr><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead>
+      <tbody>${installments.map(i => {
+        const isPaid = i.paid;
+        const isOverdue = !isPaid && isPast(i.due);
+        const label = isPaid ? 'پرداخت شده' : isOverdue ? 'معوق' : 'در انتظار';
+        const cls = isPaid ? 'paid' : isOverdue ? 'overdue' : 'pending';
+        return `<tr>
+          <td style="font-weight:900">${money(i.amount)}</td>
+          <td>${i.due || '-'}</td>
+          <td><span class="badge ${cls}">${label}</span></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table></div>
+  ` : '<div class="empty">قسطی ثبت نشده</div>';
+
+  const discountsHTML = discounts.length ? `
+    <div class="table-wrap"><table class="table" style="min-width:auto">
+      <thead><tr><th>مبلغ اصلی</th><th>تخفیف</th><th>علت</th><th>تاریخ</th></tr></thead>
+      <tbody>${discounts.map(d => `<tr>
+        <td>${money(d.base)}</td>
+        <td style="color:#059669;font-weight:900">${money(d.amount || d.discount)}</td>
+        <td>${d.reason || '-'}</td>
+        <td>${d.date || '-'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+  ` : '<div class="empty">تخفیفی ثبت نشده</div>';
+
+  detailEl.innerHTML = `
+    <div class="parent-stats" style="margin-bottom:18px">
+      <div class="parent-stat primary">
+        <div class="ps-ico">💰</div>
+        <div class="ps-label">شهریه کل</div>
+        <div class="ps-value">${money(total)}</div>
+      </div>
+      <div class="parent-stat success">
+        <div class="ps-ico">✅</div>
+        <div class="ps-label">پرداخت‌شده</div>
+        <div class="ps-value">${money(paidAmt)}</div>
+      </div>
+      <div class="parent-stat ${debt > 0 ? 'danger' : 'success'}">
+        <div class="ps-ico">${debt > 0 ? '⚠️' : '🎉'}</div>
+        <div class="ps-label">مانده بدهی</div>
+        <div class="ps-value">${money(debt)}</div>
+      </div>
+      <div class="parent-stat warning">
+        <div class="ps-ico">📊</div>
+        <div class="ps-label">درصد پرداخت</div>
+        <div class="ps-value">${payPct}%</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border:2px solid var(--primary-light)">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;color:var(--primary-dark);margin-bottom:8px">
+        <span>📊 نوار پرداخت</span>
+        <span>${payPct}%</span>
+      </div>
+      <div style="background:#e2e8f0;border-radius:10px;height:20px;overflow:hidden">
+        <div style="width:${payPct}%;height:100%;background:linear-gradient(90deg,#10b981,#059669);border-radius:10px;display:flex;align-items:center;justify-content:flex-end;padding-left:8px;color:#fff;font-size:11px;font-weight:900">${payPct}%</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">💳 پرداخت‌ها (${payments.length})</h3>
+      ${paymentsHTML}
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">📝 چک‌ها (${checks.length})</h3>
+      ${checksHTML}
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">📅 اقساط (${installments.length})</h3>
+      ${installmentsHTML}
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">🎁 تخفیف‌ها (${discounts.length})</h3>
+      ${discountsHTML}
+    </div>
+  `;
+  detailEl.style.display = 'block';
+  if (printBtn) printBtn.style.display = 'inline-flex';
+}
+
+function closeFinanceDetail() {
+  activeFinanceStudent = null;
+  const detailEl = document.getElementById('sfStudentDetail');
+  const resultsEl = document.getElementById('sfSearchResults');
+  const printBtn = document.getElementById('btnSfPrint');
+  if (detailEl) detailEl.style.display = 'none';
+  if (resultsEl) resultsEl.innerHTML = '<div class="empty">👆 نام یا کد دانش‌آموز را جستجو کنید</div>';
+  if (printBtn) printBtn.style.display = 'none';
+  const inp = document.getElementById('sfSearchInput');
+  if (inp) inp.value = '';
+}
+
+function printFinanceReport() {
+  if (!activeFinanceStudent) return;
+  const s = activeFinanceStudent;
+  const total = finalTuition(s);
+  const paidAmt = paid(s);
+  const debt = balance(s);
+  const payments = db.payments.filter(p => p.studentId == s.id);
+  const checks = db.checks.filter(c => c.studentId == s.id);
+  const installments = db.installments.filter(i => i.studentId == s.id);
+
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <html dir="rtl"><head><meta charset="UTF-8"><title>امور مالی — ${s.name} ${s.family}</title>
+    <style>
+      body{font-family:'Estedad',Tahoma,sans-serif;padding:20px;color:#1e293b}
+      h1{color:#4338ca;border-bottom:3px solid #6366f1;padding-bottom:10px}
+      table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px}
+      th,td{border:1px solid #cbd5e1;padding:8px;text-align:right}
+      th{background:#eef2ff;color:#3730a3}
+      .stat{display:inline-block;padding:10px 20px;margin:4px;background:#f8fafc;border:2px solid #e2e8f0;border-radius:10px;text-align:center}
+      .stat b{display:block;font-size:18px;margin-top:4px;color:#4338ca}
+      .section{margin-top:20px}
+      .section h3{color:#4338ca;border-bottom:2px dashed #cbd5e1;padding-bottom:6px}
+    </style></head><body>
+    <h1>💰 گزارش مالی — ${s.name} ${s.family}</h1>
+    <p style="color:#64748b">${s.grade || ''} / ${s.class || ''} — کد: ${s.code || '-'} — تاریخ: ${today()}</p>
+    <div style="text-align:center;margin:20px 0">
+      <div class="stat">شهریه کل<b>${money(total)}</b></div>
+      <div class="stat">پرداخت‌شده<b style="color:#059669">${money(paidAmt)}</b></div>
+      <div class="stat">مانده<b style="color:#dc2626">${money(debt)}</b></div>
+    </div>
+    <div class="section"><h3>💳 پرداخت‌ها (${payments.length})</h3>
+    <table><thead><tr><th>رسید</th><th>مبلغ</th><th>تاریخ</th><th>روش</th></tr></thead><tbody>
+    ${payments.map(p => `<tr><td>${p.receipt||'-'}</td><td>${money(p.amount)}</td><td>${p.date||'-'}</td><td>${p.method||'-'}</td></tr>`).join('') || '<tr><td colspan="4">—</td></tr>'}
+    </tbody></table></div>
+    <div class="section"><h3>📝 چک‌ها (${checks.length})</h3>
+    <table><thead><tr><th>شماره</th><th>بانک</th><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead><tbody>
+    ${checks.map(c => `<tr><td>${c.checkNumber||'-'}</td><td>${c.bankName||'-'}</td><td>${money(c.amount)}</td><td>${c.dueDate||'-'}</td><td>${c.status||'-'}</td></tr>`).join('') || '<tr><td colspan="5">—</td></tr>'}
+    </tbody></table></div>
+    <div class="section"><h3>📅 اقساط (${installments.length})</h3>
+    <table><thead><tr><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead><tbody>
+    ${installments.map(i => `<tr><td>${money(i.amount)}</td><td>${i.due||'-'}</td><td>${i.paid?'پرداخت‌شده':'در انتظار'}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>'}
+    </tbody></table></div>
+    <p style="text-align:center;margin-top:30px;color:#94a3b8;font-size:11px">${db.settings.school || ''} — ${db.settings.footer || ''}</p>
+    </body></html>
+  `);
+  win.document.close();
+  setTimeout(() => win.print(), 500);
+}
+
 function renderStaff() {
   const search = (v('staffSearch') || '').toLowerCase();
   const roleF = v('staffRoleFilter');
@@ -6602,6 +6904,23 @@ function bindFilterEvents() {
     if (el) el.addEventListener('input', renderTeacherGrades);
   });
 }
+  function bindStudentFinanceEvents() {
+  const searchInput = document.getElementById('sfSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      if (activeFinanceStudent) {
+        activeFinanceStudent = null;
+        document.getElementById('sfStudentDetail').style.display = 'none';
+      }
+      searchFinanceStudent(e.target.value);
+    });
+  }
+  const printBtn = document.getElementById('btnSfPrint');
+  if (printBtn) {
+    printBtn.addEventListener('click', printFinanceReport);
+  }
+}
+
   function bindGradeEvents() {
   // دکمه‌های مرحله ۱ (لیست کلاس‌ها)
   const btnNewSubject = document.getElementById('btnNewSubject');
@@ -6918,6 +7237,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bindPaymentEvents();
     bindCheckEvents();
     bindGradeEvents();
+    bindStudentFinanceEvents();
     bindLogoClick();
   loadSchoolLogo();
   await checkExistingSession();
