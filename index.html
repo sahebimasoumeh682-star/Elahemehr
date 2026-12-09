@@ -561,28 +561,6 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
   border-color: transparent;
   box-shadow: 0 4px 12px rgba(99,102,241,0.3);
 }
-  /* 🎓 تب‌های پنل دانش‌آموز */
-.student-tab {
-  padding: 12px 22px;
-  border-radius: 12px;
-  background: #fff;
-  color: var(--text-soft);
-  border: 2px solid var(--line);
-  font-weight: 700;
-  font-size: 13.5px;
-  cursor: pointer;
-  transition: all 0.25s;
-}
-.student-tab:hover {
-  border-color: var(--primary-light);
-  background: var(--primary-bg);
-}
-.student-tab.active {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #fff;
-  border-color: transparent;
-  box-shadow: 0 4px 12px rgba(16,185,129,0.3);
-}
 </style>
 </head>
 <body>
@@ -622,20 +600,17 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
       </p>
     </div>
 
-       <div class="auth-panel" id="parentPanel">
-      <label>شماره ملی دانش‌آموز (نام کاربری)</label>
-      <input id="parentStudentCode" type="text" placeholder="۱۰ رقم شماره ملی" autocomplete="off">
+    <div class="auth-panel" id="parentPanel">
+      <label>شماره ملی دانش‌آموز</label>
+      <input id="parentStudentCode" type="text" placeholder="مثال: 2841025624" autocomplete="off">
       <label>شماره موبایل (رمز عبور)</label>
       <input id="parentPhone" type="tel" placeholder="09141234567" autocomplete="off">
-      <button class="primary-btn" id="btnParentLogin" style="background:linear-gradient(135deg,#10b981 0%,#059669 100%)">🎓 ورود به پنل دانش‌آموز / اولیا</button>
+      <button class="primary-btn" id="btnParentLogin">🔓 ورود به پنل اولیا</button>
       <div id="parentAuthMsg" class="auth-msg"></div>
-      <p style="font-size:12px;color:#64748b;margin-top:18px;line-height:1.8;text-align:center">
-        💡 شماره ملی و موبایل ثبت‌شده در مدرسه را وارد کنید.
-      </p>
     </div>
   </div>
 </div>
-    
+
 <!-- پنل اولیا -->
 <div id="parentApp">
     <!-- ⭐ پیام مسدودی -->
@@ -794,67 +769,6 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
       </div>
     </div>
   </main>
-</div>
-<!-- پنل دانش‌آموز -->
-<div id="studentApp" style="display:none;min-height:100vh;background:var(--bg-gradient)">
-  <!-- ⭐ پیام مسدودی -->
-  <div id="studentLockOverlay" style="display:none;min-height:100vh;background:linear-gradient(135deg,#fee2e2 0%,#fecaca 50%,#fed7aa 100%);padding:40px 20px;text-align:center">
-    <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:24px;padding:40px 30px;box-shadow:0 20px 60px rgba(220,38,38,0.25);border:3px solid #ef4444;margin-top:80px">
-      <div style="font-size:80px;margin-bottom:20px;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.15))">🔒</div>
-      <h1 style="color:#991b1b;font-size:28px;margin:0 0 16px;font-weight:900">دسترسی مسدود است</h1>
-      <div id="studentLockMessage" style="background:#fef2f2;border:2px dashed #ef4444;border-radius:16px;padding:24px;margin-bottom:24px">
-        <p style="color:#7f1d1d;font-size:16px;line-height:2;margin:0;font-weight:700">
-          شما به علت بدهی مالی نمی‌توانید صفحه آموزشی خودتان را مشاهده کنید.<br>
-          برای اطلاعات بیشتر به مدیریت یا مسئول امور مالی مراجعه کنید.
-        </p>
-      </div>
-      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-        <button onclick="location.reload()" style="padding:12px 24px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border:0;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer">
-          🔄 تلاش مجدد
-        </button>
-        <button onclick="studentLogout()" style="padding:12px 24px;background:#f1f5f9;color:#475569;border:2px solid #cbd5e1;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer">
-          🚪 خروج
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ⭐ پنل اصلی -->
-  <div id="studentMainPanel" style="display:none">
-    <header style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;padding:20px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
-      <div style="display:flex;align-items:center;gap:14px">
-        <img src="logo.png" alt="لوگو" style="width:62px;height:62px;border-radius:14px;background:#fff;padding:4px;object-fit:contain" onerror="this.outerHTML='<div style=\'width:62px;height:62px;border-radius:14px;background:#fff;display:grid;place-items:center;font-size:30px\'>🌸</div>'">
-        <div>
-          <h1 style="margin:0;font-size:19px;font-weight:800">دبیرستان دخترانه الهه مهر</h1>
-          <small style="display:block;font-size:12px;opacity:.9">پنل دانش‌آموز — سال تحصیلی <span id="studentYear">۱۴۰۵-۱۴۰۶</span></small>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.15);padding:8px 14px;border-radius:14px;font-size:13px">
-        <div style="width:38px;height:38px;border-radius:50%;background:#fff;color:#059669;display:grid;place-items:center;font-weight:800;font-size:16px" id="studentAvatar">👩</div>
-        <div>
-          <div style="font-weight:700;font-size:13px" id="studentName">دانش‌آموز</div>
-          <div style="font-size:11px;opacity:.9" id="studentCode">کد: -</div>
-        </div>
-        <button style="background:rgba(255,255,255,.2);color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;font-size:12.5px;border:0;cursor:pointer" onclick="studentLogout()">🚪 خروج</button>
-      </div>
-    </header>
-
-    <main style="max-width:1200px;margin:0 auto;padding:28px">
-      <div id="studentProfileCard" style="background:#fff;border-radius:24px;padding:26px;border:1px solid var(--line);margin-bottom:24px;display:flex;align-items:center;gap:24px;flex-wrap:wrap"></div>
-
-      <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap" id="studentTabs">
-        <button class="student-tab active" data-stab="grades">📚 نمرات</button>
-        <button class="student-tab" data-stab="finance">💰 وضعیت مالی</button>
-        <button class="student-tab" data-stab="attendance">📅 حضور و غیاب</button>
-        <button class="student-tab" data-stab="homework">📝 تکالیف</button>
-        <button class="student-tab" data-stab="schedule">📆 برنامه هفتگی</button>
-        <button class="student-tab" data-stab="announcements">📢 اطلاعیه‌ها</button>
-                <button class="student-tab" data-stab="ratings">⭐ نظرسنجی اساتید</button>
-      </div>
-
-      <div id="studentTabContent"></div>
-    </main>
-  </div>
 </div>
 
 <!-- پنل استاد -->
@@ -2284,8 +2198,7 @@ function mapStudent(r){
     birthDate: r.birth_date || '',
     photoUrl: r.photo_url || '',
     national: r.national || '',
-    isLocked: r.is_locked === true,
-    autoLocked: r.auto_locked === true
+    isLocked: r.is_locked === true
   };
 }
 function mapPayment(r){ return { ...r, studentId: r.student_id, date: r.payment_date, desc: r.description }; }
@@ -4392,9 +4305,8 @@ function renderStudents() {
         <span class="badge ${stClass}">${stLabel}</span>
         ${s.isLocked ? '<br><span class="badge" style="background:#fee2e2;color:#991b1b;font-size:10px;margin-top:4px">🔒 مسدود</span>' : ''}
       </td>
-                  <td>
+            <td>
         <div class="actions">
-          <button class="btn ${s.isLocked ? 'green' : 'red'}" style="padding:6px 10px;font-size:12px" onclick="toggleStudentLock(${s.id}, ${s.isLocked ? 'true' : 'false'})" title="${s.isLocked ? 'رفع مسدودی' : 'مسدود کردن'}">${s.isLocked ? '🔓' : '🔒'}</button>
           <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editStudent(${s.id})">✏️</button>
           <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deleteStudent(${s.id})">🗑</button>
         </div>
@@ -4421,26 +4333,6 @@ async function toggleStudentLock(id, currentLocked) {
   } catch(e) {
     toast('خطا: ' + (e.message || e), 'error');
     console.error('toggleStudentLock:', e);
-  }
-}
-async function toggleStudentLock(id, currentLocked) {
-  const student = studentById(id);
-  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
-  
-  const newLocked = !currentLocked;
-  const action = newLocked ? 'مسدود کردن' : 'رفع مسدودی';
-  const emoji = newLocked ? '🔒' : '🔓';
-  
-  if (!confirm(`${emoji} ${action} دسترسی «${student.name} ${student.family}» را تأیید می‌کنید؟`)) return;
-  
-  try {
-    const { error } = await sb.from('students').update({ is_locked: newLocked }).eq('id', id);
-    if (error) throw error;
-    toast(`✅ ${action} انجام شد`, 'success');
-    await loadData();
-    renderStudents();
-  } catch(e) {
-    toast('خطا: ' + (e.message || e), 'error');
   }
 }
 
@@ -6442,299 +6334,6 @@ function renderBackupStats() {
 /* ============================================================
    Parent Panel
 ============================================================ */
-  /* ============================================================
-   🎓 پنل دانش‌آموز
-============================================================ */
-
-function studentLogout() {
-  parentStudent = null;
-  const studentApp = document.getElementById('studentApp');
-  const authScreen = document.getElementById('authScreen');
-  if (studentApp) studentApp.style.display = 'none';
-  if (authScreen) authScreen.style.display = 'grid';
-  const lockOverlay = document.getElementById('studentLockOverlay');
-  if (lockOverlay) lockOverlay.style.display = 'none';
-}
-
-function renderStudentProfileCard() {
-  if (!parentStudent) return;
-  const s = parentStudent;
-  const el = document.getElementById('studentProfileCard');
-  if (!el) return;
-  const photo = s.photoUrl 
-    ? `<img src="${s.photoUrl}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #10b981;flex-shrink:0" alt="">` 
-    : `<div style="width:110px;height:110px;border-radius:50%;background:linear-gradient(135deg,#10b981,#059669);color:#fff;display:grid;place-items:center;font-size:42px;font-weight:800;flex-shrink:0">${(s.name || '؟')[0]}</div>`;
-  el.innerHTML = `
-    ${photo}
-    <div style="flex:1;min-width:200px">
-      <h2 style="margin:0 0 8px;font-size:24px;color:var(--text);font-weight:800">${s.name} ${s.family}</h2>
-      <div style="color:var(--muted);font-size:13.5px;font-weight:600;line-height:1.9">
-        کد دانش‌آموزی: ${s.code || '-'} &nbsp; | &nbsp; پایه: ${s.grade || '-'} &nbsp; | &nbsp; کلاس: ${s.class || '-'} <br>
-        تاریخ تولد: ${s.birthDate || '-'} &nbsp; | &nbsp; سال تحصیلی: ${db.settings.year}
-      </div>
-    </div>
-  `;
-}
-
-function renderStudentTabContent(tab) {
-  const container = document.getElementById('studentTabContent');
-  if (!container || !parentStudent) return;
-  
-  const s = parentStudent;
-  
-  if (tab === 'grades') {
-    const grades = db.grades.filter(g => (g.student_id || g.studentId) == s.id);
-    const avg = calcStudentAvg(s.id, '');
-    const classRank = calcClassRank(s.id, '');
-    
-    const subjectMap = {};
-    grades.forEach(g => {
-      if (!subjectMap[g.subject]) subjectMap[g.subject] = [];
-      subjectMap[g.subject].push(g);
-    });
-    
-    const subjectsHTML = Object.entries(subjectMap).map(([subj, arr]) => {
-      const valid = arr.filter(g => !g.is_absent && g.score !== null);
-      const avgSubj = valid.length ? valid.reduce((sum, g) => sum + ((+g.score||0)/(+g.max_score||20))*20, 0) / valid.length : 0;
-      const cls = gradeClass(avgSubj, 20);
-      return `<div style="padding:12px;background:#f8fafc;border-radius:10px;border:2px solid var(--line)">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <div style="font-weight:900;font-size:14px">${subj}</div>
-          <span class="grade-badge ${cls}">${avgSubj.toFixed(2)}</span>
-        </div>
-        <div style="font-size:11.5px;color:var(--muted);margin-top:6px">${arr.length} نمره ثبت شده</div>
-      </div>`;
-    }).join('');
-    
-    container.innerHTML = `
-      <div class="parent-stats" style="margin-bottom:20px">
-        <div class="parent-stat success"><div class="ps-ico">📊</div><div class="ps-label">معدل</div><div class="ps-value">${avg.toFixed(2)}</div></div>
-        <div class="parent-stat primary"><div class="ps-ico">📚</div><div class="ps-label">تعداد نمرات</div><div class="ps-value">${grades.length}</div></div>
-        <div class="parent-stat warning"><div class="ps-ico">🏅</div><div class="ps-label">رتبه کلاس</div><div class="ps-value">${classRank.rank || '-'}</div></div>
-        <div class="parent-stat success"><div class="ps-ico">📖</div><div class="ps-label">تعداد دروس</div><div class="ps-value">${Object.keys(subjectMap).length}</div></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-top:0">📚 نمرات به تفکیک درس</h3>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">${subjectsHTML || '<div class="empty">نمره‌ای ثبت نشده</div>'}</div>
-      </div>
-    `;
-  } else if (tab === 'finance') {
-    const total = finalTuition(s);
-    const paidAmt = paid(s);
-    const debt = balance(s);
-    const payPct = total > 0 ? Math.round((paidAmt / total) * 100) : 100;
-    const payments = db.payments.filter(p => p.studentId == s.id);
-    
-    container.innerHTML = `
-      <div class="parent-stats" style="margin-bottom:20px">
-        <div class="parent-stat primary"><div class="ps-ico">💰</div><div class="ps-label">شهریه کل</div><div class="ps-value">${money(total)}</div></div>
-        <div class="parent-stat success"><div class="ps-ico">✅</div><div class="ps-label">پرداخت‌شده</div><div class="ps-value">${money(paidAmt)}</div></div>
-        <div class="parent-stat ${debt > 0 ? 'danger' : 'success'}"><div class="ps-ico">${debt > 0 ? '⚠️' : '🎉'}</div><div class="ps-label">مانده</div><div class="ps-value">${money(debt)}</div></div>
-        <div class="parent-stat warning"><div class="ps-ico">📊</div><div class="ps-label">درصد</div><div class="ps-value">${payPct}%</div></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-top:0">💳 تاریخچه پرداخت‌ها (${payments.length})</h3>
-        ${payments.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>رسید</th><th>مبلغ</th><th>تاریخ</th><th>روش</th></tr></thead><tbody>${payments.map(p => `<tr><td>${p.receipt||'-'}</td><td style="color:#059669;font-weight:900">${money(p.amount)}</td><td>${p.date||'-'}</td><td>${p.method||'-'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">پرداختی ثبت نشده</div>'}
-      </div>
-    `;
-  } else if (tab === 'attendance') {
-    const atts = db.attendance.filter(a => (a.student_id || a.studentId) == s.id);
-    const present = atts.filter(a => a.status === 'present').length;
-    const absent = atts.filter(a => a.status === 'absent').length;
-    const late = atts.filter(a => a.status === 'late').length;
-    const excused = atts.filter(a => a.status === 'excused').length;
-    const pct = atts.length ? Math.round((present / atts.length) * 100) : 0;
-    
-    container.innerHTML = `
-      <div class="parent-stats" style="margin-bottom:20px">
-        <div class="parent-stat success"><div class="ps-ico">✅</div><div class="ps-label">حاضر</div><div class="ps-value">${present}</div></div>
-        <div class="parent-stat danger"><div class="ps-ico">❌</div><div class="ps-label">غایب</div><div class="ps-value">${absent}</div></div>
-        <div class="parent-stat warning"><div class="ps-ico">⏰</div><div class="ps-label">تأخیر</div><div class="ps-value">${late}</div></div>
-        <div class="parent-stat primary"><div class="ps-ico">📝</div><div class="ps-label">موجه</div><div class="ps-value">${excused}</div></div>
-      </div>
-      <div class="card">
-        <div style="font-size:13px;font-weight:800;color:var(--primary-dark);margin-bottom:10px">📊 درصد حضور: ${pct}%</div>
-        <div style="background:#e2e8f0;border-radius:10px;height:18px;overflow:hidden">
-          <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#10b981,#059669);border-radius:10px"></div>
-        </div>
-      </div>
-    `;
-  } else if (tab === 'homework') {
-    const hw = db.homework.filter(h => h.class === s.grade || h.grade === s.grade).slice(0, 20);
-    container.innerHTML = `<div class="card"><h3 style="margin-top:0">📝 تکالیف (${hw.length})</h3>${hw.length ? hw.map(h => `<div style="padding:12px;background:#f8fafc;border-radius:10px;margin-bottom:8px;border-right:4px solid var(--info)"><div style="font-weight:800;font-size:13px">${h.subject || '-'} — ${h.title || '-'}</div><div style="font-size:12px;color:var(--muted);margin-top:4px">${h.description || h.body || '-'}</div><div style="font-size:11px;color:var(--muted);margin-top:6px">📅 مهلت: ${h.dueDate || '-'}</div></div>`).join('') : '<div class="empty">تکلیفی ثبت نشده</div>'}</div>`;
-  } else if (tab === 'schedule') {
-    container.innerHTML = `<div class="card"><h3 style="margin-top:0">📆 برنامه هفتگی</h3><div class="empty">برنامه هفتگی هنوز ثبت نشده است</div></div>`;
-  } else if (tab === 'announcements') {
-    const anns = db.announcements.slice(0, 20);
-    container.innerHTML = `<div class="card"><h3 style="margin-top:0">📢 اطلاعیه‌ها (${anns.length})</h3>${anns.length ? anns.map(a => `<div style="padding:12px;background:#f8fafc;border-radius:10px;margin-bottom:8px;border-right:4px solid var(--primary)"><div style="font-weight:800;font-size:13px">${a.title || '-'}</div><div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.7">${a.body || a.text || '-'}</div></div>`).join('') : '<div class="empty">اطلاعیه‌ای وجود ندارد</div>'}</div>`;
-  } else if (tab === 'ratings') {
-    renderStudentRatingsTab(container, s);
-  }
-  /* ============================================================
-   ⭐ نظرسنجی اساتید — پنل دانش‌آموز
-============================================================ */
-
-function renderStudentRatingsTab(container, student) {
-  // پیدا کردن اساتیدی که به این دانش‌آموز درس می‌دن
-  const studentGrades = db.grades.filter(g => (g.student_id || g.studentId) == student.id);
-  const teacherIds = new Set();
-  studentGrades.forEach(g => {
-    if (g.teacher_id) teacherIds.add(g.teacher_id);
-  });
-  
-  // اگه استاد مشخص نبود، همه‌ی اساتید (دبیرها) رو نشون بده
-  let teachers = [];
-  if (teacherIds.size > 0) {
-    teachers = db.staff.filter(t => teacherIds.has(t.id));
-  } else {
-    teachers = db.staff.filter(t => t.role === 'دبیر');
-  }
-  
-  if (!teachers.length) {
-    container.innerHTML = '<div class="card"><div class="empty">استادی برای نظرسنجی وجود ندارد</div></div>';
-    return;
-  }
-  
-  // نظرسنجی‌های قبلی این دانش‌آموز
-  const myRatings = db.teacherRatings.filter(r => (r.student_id || r.studentId) == student.id);
-  
-  const teacherCards = teachers.map(t => {
-    const existing = myRatings.find(r => (r.teacher_id || r.teacherId) == t.id);
-    const currentRating = existing ? existing.rating : 0;
-    
-    return `
-      <div style="padding:18px;background:#fff;border:2px solid var(--line);border-radius:14px;margin-bottom:12px">
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-          <div style="width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:18px">${(t.name || '؟')[0]}</div>
-          <div style="flex:1">
-            <div style="font-weight:900;font-size:15px;color:var(--text)">${t.name} ${t.family}</div>
-            <div style="font-size:12px;color:var(--muted)">${t.role || 'دبیر'} ${t.subjects ? '— ' + t.subjects : ''}</div>
-          </div>
-          ${existing ? '<span class="badge paid" style="font-size:10px">✅ ثبت شده</span>' : ''}
-        </div>
-        
-        <div style="display:flex;justify-content:center;gap:8px;margin-bottom:12px" data-teacher-id="${t.id}">
-          ${[1,2,3,4,5].map(star => `
-            <button class="rating-star" data-teacher-id="${t.id}" data-star="${star}" style="background:none;border:0;font-size:36px;cursor:pointer;transition:all 0.2s;filter:${star <= currentRating ? 'none' : 'grayscale(1) opacity(0.3)'}" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'">⭐</button>
-          `).join('')}
-        </div>
-        
-        <div style="text-align:center;font-size:13px;font-weight:800;color:${currentRating > 0 ? '#d97706' : 'var(--muted)'}" id="rating-text-${t.id}">
-          ${currentRating > 0 ? `امتیاز شما: ${currentRating} از ۵` : 'هنوز امتیاز نداده‌اید'}
-        </div>
-        
-        <div style="margin-top:10px">
-          <textarea class="rating-comment" data-teacher-id="${t.id}" placeholder="نظر خود را بنویسید (اختیاری)..." style="width:100%;padding:10px;border:2px solid var(--line);border-radius:10px;font-size:12.5px;resize:vertical;min-height:60px;font-family:inherit">${existing?.comment || ''}</textarea>
-        </div>
-        
-        <div style="margin-top:8px;text-align:left">
-          <button class="btn green" style="padding:8px 16px;font-size:12px" onclick="saveStudentRating(${t.id})">💾 ${existing ? 'به‌روزرسانی' : 'ثبت نظرسنجی'}</button>
-        </div>
-      </div>
-    `;
-  }).join('');
-  
-  container.innerHTML = `
-    <div class="card" style="margin-bottom:16px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2px solid #fbbf24">
-      <div style="font-size:13px;font-weight:800;color:#92400e;line-height:1.8">
-        ⭐ نظر شما درباره‌ی اساتید برای ما بسیار ارزشمند است. لطفاً با دقت امتیاز دهید.
-      </div>
-    </div>
-    <div class="card">
-      <h3 style="margin-top:0">⭐ نظرسنجی اساتید (${teachers.length})</h3>
-      ${teacherCards}
-    </div>
-  `;
-  
-  // رویداد کلیک روی ستاره‌ها
-  container.querySelectorAll('.rating-star').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const teacherId = btn.dataset.teacherId;
-      const star = parseInt(btn.dataset.star);
-      // آپدیت همه ستاره‌های این استاد
-      container.querySelectorAll(`.rating-star[data-teacher-id="${teacherId}"]`).forEach(s => {
-        const sStar = parseInt(s.dataset.star);
-        s.style.filter = sStar <= star ? 'none' : 'grayscale(1) opacity(0.3)';
-      });
-      const textEl = document.getElementById(`rating-text-${teacherId}`);
-      if (textEl) {
-        textEl.textContent = `امتیاز شما: ${star} از ۵`;
-        textEl.style.color = '#d97706';
-      }
-      // ذخیره انتخاب توی dataset
-      btn.closest('[data-teacher-id]').setAttribute('data-selected-rating', star);
-    });
-  });
-}
-
-async function saveStudentRating(teacherId) {
-  if (!parentStudent) { toast('ابتدا وارد شوید', 'error'); return; }
-  
-  // پیدا کردن امتیاز انتخاب‌شده
-  const teacherCard = document.querySelector(`.rating-star[data-teacher-id="${teacherId}"]`).closest('[data-teacher-id]');
-  let selectedRating = 0;
-  
-  // چک کردن ستاره‌های فعال
-  const stars = document.querySelectorAll(`.rating-star[data-teacher-id="${teacherId}"]`);
-  stars.forEach(s => {
-    if (s.style.filter === 'none') {
-      const star = parseInt(s.dataset.star);
-      if (star > selectedRating) selectedRating = star;
-    }
-  });
-  
-  if (selectedRating === 0) {
-    toast('لطفاً امتیاز خود را انتخاب کنید', 'warning');
-    return;
-  }
-  
-  const comment = document.querySelector(`.rating-comment[data-teacher-id="${teacherId}"]`)?.value || '';
-  
-  try {
-    // چک کردن اینکه قبلاً رأی داده یا نه
-    const existing = db.teacherRatings.find(r => 
-      (r.student_id || r.studentId) == parentStudent.id && 
-      (r.teacher_id || r.teacherId) == teacherId
-    );
-    
-    if (existing) {
-      // آپدیت
-      const { error } = await sb.from('teacher_ratings').update({
-        rating: selectedRating,
-        comment
-      }).eq('id', existing.id);
-      if (error) throw error;
-      toast('✅ نظرسنجی به‌روزرسانی شد', 'success');
-    } else {
-      // درج
-      const { error } = await sb.from('teacher_ratings').insert({
-        teacher_id: teacherId,
-        student_id: parentStudent.id,
-        rating: selectedRating,
-        comment
-      });
-      if (error) throw error;
-      toast('✅ نظرسنجی ثبت شد', 'success');
-    }
-    
-    await loadData();
-    renderStudentTabContent('ratings');
-  } catch(e) {
-    toast('خطا: ' + (e.message || e), 'error');
-    console.error('rating save:', e);
-  }
-}
-
-function bindStudentTabs() {
-  document.querySelectorAll('.student-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.student-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      renderStudentTabContent(tab.dataset.stab);
-    });
-  });
-}
-
 function renderParentProfileCard() {
   if (!parentStudent) return;
   const s = parentStudent;
@@ -8196,128 +7795,49 @@ function bindAuthButtons() {
     setTeacherGradeTab('هفتم');
     renderTeacherSentMessages();
   });
-  // ---- ورود دانش‌آموز ----
-  const btnStudent = document.getElementById('btnStudentLogin');
-  if (btnStudent) btnStudent.addEventListener('click', async () => {
-    if (!initSupabase()) return;
-    const nationalCode = v('studentNationalCode').trim();
-    const phone = v('studentPhone').trim();
-    
-    const msgEl = document.getElementById('studentAuthMsg');
-    if (!nationalCode || !phone) {
-      if (msgEl) { msgEl.textContent = 'شماره ملی و موبایل الزامی است'; msgEl.classList.remove('ok'); }
-      return;
-    }
-    
-    if (msgEl) { msgEl.textContent = 'در حال بررسی...'; msgEl.classList.add('ok'); }
-    
-    try {
-      await loadData();
-      const s = db.students.find(x => (x.national === nationalCode || x.code === nationalCode) && x.phone === phone);
-      
-      if (!s) {
-        if (msgEl) { msgEl.textContent = 'شماره ملی یا موبایل اشتباه است'; msgEl.classList.remove('ok'); }
-        return;
-      }
-      
-      parentStudent = s; // از همون متغیر استفاده می‌کنیم
-      
-      if (msgEl) { msgEl.textContent = ''; msgEl.classList.remove('ok'); }
-      
-      document.getElementById('authScreen').style.display = 'none';
-      document.getElementById('studentApp').style.display = 'block';
-      document.getElementById('parentApp').style.display = 'none';
-      document.getElementById('mainApp').style.display = 'none';
-      document.getElementById('teacherApp').style.display = 'none';
-      
-      document.getElementById('studentName').textContent = `${s.name} ${s.family}`;
-      document.getElementById('studentCode').textContent = `کد: ${s.code || '-'}`;
-      document.getElementById('studentAvatar').textContent = (s.name || '؟')[0];
-      document.getElementById('studentYear').textContent = db.settings.year;
-      
-      // ⭐ بررسی قفل
-      const isManuallyLocked = s.isLocked === true;
-      const isAutoLocked = s.autoLocked === true;
-      const hasDebt = balance(s) > 0;
-      
-      const shouldLock = isManuallyLocked || isAutoLocked || hasDebt;
-      
-      if (shouldLock) {
-        document.getElementById('studentLockOverlay').style.display = 'block';
-        document.getElementById('studentMainPanel').style.display = 'none';
-        
-        // پیام مناسب
-        const lockMsgEl = document.getElementById('studentLockMessage');
-        if (lockMsgEl) {
-          if (isManuallyLocked) {
-            lockMsgEl.innerHTML = '<p style="color:#7f1d1d;font-size:16px;line-height:2;margin:0;font-weight:700">دسترسی شما توسط مدیریت مدرسه مسدود شده است.<br>برای اطلاعات بیشتر به مدیریت مراجعه کنید.</p>';
-          } else {
-            lockMsgEl.innerHTML = '<p style="color:#7f1d1d;font-size:16px;line-height:2;margin:0;font-weight:700">شما به علت بدهی مالی نمی‌توانید صفحه آموزشی خودتان را مشاهده کنید.<br>برای اطلاعات بیشتر به مدیریت یا مسئول امور مالی مراجعه کنید.</p>';
-          }
-        }
-      } else {
-        document.getElementById('studentLockOverlay').style.display = 'none';
-        document.getElementById('studentMainPanel').style.display = 'block';
-        renderStudentProfileCard();
-        renderStudentTabContent('grades');
-      }
-      
-    } catch(e) {
-      if (msgEl) { msgEl.textContent = 'خطا: ' + (e.message || e); msgEl.classList.remove('ok'); }
-    }
-  });
-  
-  // ---- خروج دانش‌آموز ----
-  // (تابع studentLogout بعداً تعریف می‌شه)
 
-   // ---- ورود دانش‌آموز / اولیا ----
+   // ---- ورود اولیا ----
   const btnParent = document.getElementById('btnParentLogin');
   if (btnParent) btnParent.addEventListener('click', async () => {
     if (!initSupabase()) return;
-    const code = v('parentStudentCode').trim();
-    const phone = v('parentPhone').trim();
+    const code = v('parentStudentCode');
+    const phone = v('parentPhone');
     if (!code || !phone) { parentAuthMsg('همه فیلدها الزامی است'); return; }
     parentAuthMsg('در حال بررسی...', true);
     await loadData();
     const s = db.students.find(x => (x.code === code || x.national === code) && x.phone === phone);
-    if (!s) { parentAuthMsg('شماره ملی یا موبایل اشتباه است'); return; }
+    if (!s) { parentAuthMsg('کد یا شماره اشتباه است'); return; }
     parentStudent = s;
     parentAuthMsg('');
     document.getElementById('authScreen').style.display = 'none';
-    
-    // ⭐ نمایش پنل دانش‌آموز (به جای پنل اولیا)
-    document.getElementById('studentApp').style.display = 'block';
-    document.getElementById('parentApp').style.display = 'none';
+    document.getElementById('parentApp').style.display = 'block';
     document.getElementById('mainApp').style.display = 'none';
     document.getElementById('teacherApp').style.display = 'none';
-    
-    document.getElementById('studentName').textContent = `${s.name} ${s.family}`;
-    document.getElementById('studentCode').textContent = `کد: ${s.code || '-'}`;
-    document.getElementById('studentAvatar').textContent = (s.name || '؟')[0];
-    document.getElementById('studentYear').textContent = db.settings.year;
+    document.getElementById('parentName').textContent = `${s.name} ${s.family}`;
+    document.getElementById('parentCode').textContent = `کد: ${s.code || '-'}`;
+    document.getElementById('parentAvatar').textContent = (s.name || '؟')[0];
+    document.getElementById('parentYear').textContent = db.settings.year;
 
-    // ⭐ بررسی قفل
-    const isManuallyLocked = s.isLocked === true;
-    const isAutoLocked = s.autoLocked === true;
-    const hasDebt = balance(s) > 0;
-    const shouldLock = isManuallyLocked || isAutoLocked || hasDebt;
+    const lockOverlay = document.getElementById('parentLockOverlay');
+    const parentMain = document.querySelector('.parent-main');
+    const parentTabs = document.querySelector('.parent-tabs');
+    const profileCard = document.getElementById('parentProfileCard');
 
-    if (shouldLock) {
-      document.getElementById('studentLockOverlay').style.display = 'block';
-      document.getElementById('studentMainPanel').style.display = 'none';
-      const lockMsgEl = document.getElementById('studentLockMessage');
-      if (lockMsgEl) {
-        if (isManuallyLocked) {
-          lockMsgEl.innerHTML = '<p style="color:#7f1d1d;font-size:16px;line-height:2;margin:0;font-weight:700">دسترسی شما توسط مدیریت مدرسه مسدود شده است.<br>برای اطلاعات بیشتر به مدیریت مراجعه کنید.</p>';
-        } else {
-          lockMsgEl.innerHTML = '<p style="color:#7f1d1d;font-size:16px;line-height:2;margin:0;font-weight:700">شما به علت بدهی مالی نمی‌توانید صفحه آموزشی خودتان را مشاهده کنید.<br>برای اطلاعات بیشتر به مدیریت یا مسئول امور مالی مراجعه کنید.</p>';
-        }
-      }
+    if (s.isLocked) {
+      if (lockOverlay) lockOverlay.style.display = 'block';
+      if (parentMain) parentMain.style.display = 'none';
+      if (parentTabs) parentTabs.style.display = 'none';
+      if (profileCard) profileCard.style.display = 'none';
     } else {
-      document.getElementById('studentLockOverlay').style.display = 'none';
-      document.getElementById('studentMainPanel').style.display = 'block';
-      renderStudentProfileCard();
-      renderStudentTabContent('grades');
+      if (lockOverlay) lockOverlay.style.display = 'none';
+      if (parentMain) parentMain.style.display = 'block';
+      if (parentTabs) parentTabs.style.display = 'flex';
+      if (profileCard) profileCard.style.display = 'flex';
+      renderParentProfileCard();
+      renderParentFinance();
+      renderParentGrades();
+      renderParentAttendance();
+      renderParentPayments();
     }
   });
 
@@ -8428,7 +7948,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   bindParentTabs();
   bindTeacherTabs();
   bindTeacherEvents();
-    bindStudentTabs();
     bindStaffEvents();
     bindCrisisButton();
     bindStudentEvents();
