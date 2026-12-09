@@ -539,6 +539,28 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
 #logoClickArea:active img {
   transform: scale(0.95);
 }
+  /* 📋 تب‌های پرونده دانش‌آموز */
+.profile-tab {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  background: #fff;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: var(--text-soft);
+}
+.profile-tab:hover {
+  border-color: var(--primary-light);
+  background: var(--primary-bg);
+}
+.profile-tab.active {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+}
 </style>
 </head>
 <body>
@@ -933,7 +955,8 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
     <button data-page="incomes">📈 <span>درآمدها</span></button>
     <button data-page="expenses">📉 <span>هزینه‌ها</span></button>
     <button data-page="installments">📅 <span>اقساط</span></button>
-        <button data-page="studentFinance">💰 <span>امور مالی دانش‌آموز</span></button>
+        <button data-page="studentFinance">💰 <span>امور مالی دانش‌آموز</span></button> 
+    <button data-page="studentProfile">📋 <span>پرونده دانش‌آموز</span></button>
     <button data-page="discounts">🎁 <span>تخفیف‌ها</span></button>
     <button data-page="assets">🏫 <span>اموال مدرسه</span></button>
 
@@ -1482,6 +1505,21 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
     </div>
   </div>
 </section>
+  <section class="page" id="studentProfile">
+  <div class="section-head">
+    <h2>📋 پرونده دانش‌آموز</h2>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <div class="filters">
+      <input id="spSearchInput" placeholder="🔍 جستجوی دانش‌آموز (نام یا کد)..." style="min-width:300px">
+    </div>
+    <div id="spSearchResults"></div>
+  </div>
+
+  <div id="spProfileDetail" style="display:none"></div>
+</section>
+
 <section class="page" id="studentFinance">
   <div class="section-head">
     <h2>💰 امور مالی دانش‌آموز</h2>
@@ -4074,6 +4112,7 @@ function showPage(pageId) {
   if (pageId === 'payments') renderPayments();
    if (pageId === 'grades') showGradesClassList();
     if (pageId === 'studentFinance') renderStudentFinance();
+    if (pageId === 'studentProfile') renderStudentProfile();
   if (pageId === 'attendance') renderAttendance();
   if (pageId === 'staff') renderStaff();
   if (pageId === 'checks') renderChecks();
@@ -4892,6 +4931,394 @@ function renderAttendance() {
 ============================================================ */
 
 let activeFinanceStudent = null;
+/* ============================================================
+   📋 پرونده ۳۶۰ درجه دانش‌آموز
+============================================================ */
+
+let activeProfileStudent = null;
+let activeProfileTab = 'finance';
+
+function renderStudentProfile() {
+  const resultsEl = document.getElementById('spSearchResults');
+  const detailEl = document.getElementById('spProfileDetail');
+  if (!resultsEl || !detailEl) return;
+
+  if (activeProfileStudent) {
+    renderProfileDetail(activeProfileStudent);
+    return;
+  }
+
+  resultsEl.innerHTML = '<div class="empty">👆 نام یا کد دانش‌آموز را جستجو کنید</div>';
+  detailEl.style.display = 'none';
+}
+
+function searchProfileStudent(query) {
+  const resultsEl = document.getElementById('spSearchResults');
+  const detailEl = document.getElementById('spProfileDetail');
+  if (!resultsEl) return;
+
+  const q = (query || '').toLowerCase().trim();
+  if (!q) {
+    resultsEl.innerHTML = '<div class="empty">👆 نام یا کد دانش‌آموز را جستجو کنید</div>';
+    detailEl.style.display = 'none';
+    return;
+  }
+
+  const list = db.students.filter(s => {
+    return `${s.name || ''} ${s.family || ''} ${s.code || ''} ${s.national || ''}`.toLowerCase().includes(q);
+  }).slice(0, 20);
+
+  if (!list.length) {
+    resultsEl.innerHTML = '<div class="empty">دانش‌آموزی یافت نشد</div>';
+    return;
+  }
+
+  resultsEl.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+    ${list.map(s => {
+      const avg = calcStudentAvg(s.id, '');
+      const total = finalTuition(s);
+      const paidAmt = paid(s);
+      const debt = balance(s);
+      return `
+        <div onclick="selectProfileStudent(${s.id})" style="padding:14px;background:#fff;border:2px solid var(--line);border-radius:12px;cursor:pointer;transition:all 0.2s" onmouseover="this.style.borderColor='var(--primary)';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='var(--line)';this.style.transform='translateY(0)'">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:16px">${(s.name || '؟')[0]}</div>
+            <div>
+              <div style="font-weight:900;font-size:14px;color:var(--text)">${s.name} ${s.family}</div>
+              <div style="font-size:11px;color:var(--muted)">${s.grade || '-'} / ${s.class || '-'} — کد: ${s.code || '-'}</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px dashed var(--line);font-size:11.5px">
+            <span style="color:var(--muted)">معدل: <b style="color:var(--primary-dark)">${avg.toFixed(2)}</b></span>
+            <span style="color:${debt > 0 ? '#dc2626' : '#059669'};font-weight:900">${money(debt)}</span>
+          </div>
+        </div>
+      `;
+    }).join('')}
+  </div>`;
+  detailEl.style.display = 'none';
+}
+
+function selectProfileStudent(id) {
+  const student = studentById(id);
+  if (!student) return;
+  activeProfileStudent = student;
+  activeProfileTab = 'finance';
+  renderProfileDetail(student);
+}
+
+function renderProfileDetail(student) {
+  const resultsEl = document.getElementById('spSearchResults');
+  const detailEl = document.getElementById('spProfileDetail');
+  if (!detailEl) return;
+
+  resultsEl.innerHTML = `<div style="padding:10px;background:#eef2ff;border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+    <span style="font-weight:800;font-size:13px;color:var(--primary-dark)">👩🏻‍🎓 ${student.name} ${student.family} — ${student.grade || ''} / ${student.class || ''}</span>
+    <button class="btn red" style="padding:6px 12px;font-size:12px" onclick="closeProfileDetail()">✕ بستن</button>
+  </div>`;
+
+  const avg = calcStudentAvg(student.id, '');
+  const total = finalTuition(student);
+  const paidAmt = paid(student);
+  const debt = balance(student);
+  const atts = db.attendance.filter(a => (a.student_id || a.studentId) == student.id);
+  const presentCount = atts.filter(a => a.status === 'present').length;
+  const absentCount = atts.filter(a => a.status === 'absent').length;
+  const lateCount = atts.filter(a => a.status === 'late').length;
+  const excusedCount = atts.filter(a => a.status === 'excused').length;
+  const attPct = atts.length ? Math.round((presentCount / atts.length) * 100) : 0;
+  
+  const crisisGrades = db.grades.filter(g => {
+    const sid = g.student_id || g.studentId;
+    if (sid != student.id) return false;
+    if (g.is_absent) return false;
+    const sc = +g.score || 0;
+    const mx = +g.max_score || 20;
+    return mx > 0 && (sc / mx) * 20 < 10;
+  });
+
+  detailEl.innerHTML = `
+    <div style="padding:20px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border:2px solid var(--primary-light);border-radius:20px;margin-bottom:18px">
+      <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+        <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:32px;flex-shrink:0">${(student.name || '؟')[0]}</div>
+        <div style="flex:1;min-width:200px">
+          <h2 style="margin:0 0 6px;font-size:22px;color:var(--primary-dark);font-weight:900">${student.name} ${student.family}</h2>
+          <div style="font-size:13px;color:var(--muted);line-height:1.8">
+            📚 ${student.grade || '-'} / ${student.class || '-'} &nbsp;|&nbsp; 🆔 کد: ${student.code || '-'}<br>
+            📞 ${student.phone || '-'} &nbsp;|&nbsp; 🎂 ${student.birthDate || '-'}
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:18px">
+        <div style="padding:12px;background:#fff;border-radius:12px;text-align:center;border:2px solid ${debt > 0 ? '#fecaca' : '#a7f3d0'}">
+          <div style="font-size:20px">💰</div>
+          <div style="font-size:11px;color:var(--muted);font-weight:700;margin:4px 0">مالی</div>
+          <div style="font-size:14px;font-weight:900;color:${debt > 0 ? '#dc2626' : '#059669'}">${debt > 0 ? money(debt) : 'تسویه'}</div>
+        </div>
+        <div style="padding:12px;background:#fff;border-radius:12px;text-align:center;border:2px solid #c7d2fe">
+          <div style="font-size:20px">📚</div>
+          <div style="font-size:11px;color:var(--muted);font-weight:700;margin:4px 0">تحصیلی</div>
+          <div style="font-size:14px;font-weight:900;color:#4338ca">معدل ${avg.toFixed(2)}</div>
+        </div>
+        <div style="padding:12px;background:#fff;border-radius:12px;text-align:center;border:2px solid #a7f3d0">
+          <div style="font-size:20px">📅</div>
+          <div style="font-size:11px;color:var(--muted);font-weight:700;margin:4px 0">حضور</div>
+          <div style="font-size:14px;font-weight:900;color:#059669">${attPct}%</div>
+        </div>
+        <div style="padding:12px;background:#fff;border-radius:12px;text-align:center;border:2px solid ${crisisGrades.length > 0 ? '#fecaca' : '#a7f3d0'}">
+          <div style="font-size:20px">${crisisGrades.length > 0 ? '🚨' : '✅'}</div>
+          <div style="font-size:11px;color:var(--muted);font-weight:700;margin:4px 0">بحران</div>
+          <div style="font-size:14px;font-weight:900;color:${crisisGrades.length > 0 ? '#dc2626' : '#059669'}">${crisisGrades.length > 0 ? crisisGrades.length + ' مورد' : 'سالم'}</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;padding:8px;background:#f8fafc;border-radius:12px;border:2px solid var(--line)">
+      <button class="profile-tab ${activeProfileTab === 'finance' ? 'active' : ''}" data-ptab="finance">💰 مالی</button>
+      <button class="profile-tab ${activeProfileTab === 'grades' ? 'active' : ''}" data-ptab="grades">📚 نمرات</button>
+      <button class="profile-tab ${activeProfileTab === 'attendance' ? 'active' : ''}" data-ptab="attendance">📅 حضور</button>
+      <button class="profile-tab ${activeProfileTab === 'messages' ? 'active' : ''}" data-ptab="messages">💬 پیام‌ها</button>
+      <button class="profile-tab ${activeProfileTab === 'homework' ? 'active' : ''}" data-ptab="homework">📝 تکالیف</button>
+      <button class="profile-tab ${activeProfileTab === 'goals' ? 'active' : ''}" data-ptab="goals">🎯 اهداف</button>
+      <button class="profile-tab ${activeProfileTab === 'charts' ? 'active' : ''}" data-ptab="charts">📊 نمودارها</button>
+    </div>
+
+    <div id="profileTabContent"></div>
+  `;
+
+  detailEl.style.display = 'block';
+
+  document.querySelectorAll('.profile-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      activeProfileTab = tab.dataset.ptab;
+      document.querySelectorAll('.profile-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      renderProfileTabContent(student);
+    });
+  });
+
+  renderProfileTabContent(student);
+}
+
+function renderProfileTabContent(student) {
+  const container = document.getElementById('profileTabContent');
+  if (!container) return;
+
+  if (activeProfileTab === 'finance') container.innerHTML = buildProfileFinanceTab(student);
+  else if (activeProfileTab === 'grades') container.innerHTML = buildProfileGradesTab(student);
+  else if (activeProfileTab === 'attendance') container.innerHTML = buildProfileAttendanceTab(student);
+  else if (activeProfileTab === 'messages') container.innerHTML = buildProfileMessagesTab(student);
+  else if (activeProfileTab === 'homework') container.innerHTML = buildProfileHomeworkTab(student);
+  else if (activeProfileTab === 'goals') container.innerHTML = buildProfileGoalsTab(student);
+  else if (activeProfileTab === 'charts') {
+    container.innerHTML = buildProfileChartsTab(student);
+    setTimeout(() => drawProfileCharts(student), 100);
+  }
+}
+
+function buildProfileFinanceTab(student) {
+  const total = finalTuition(student);
+  const paidAmt = paid(student);
+  const debt = balance(student);
+  const payPct = total > 0 ? Math.round((paidAmt / total) * 100) : 100;
+  const payments = db.payments.filter(p => p.studentId == student.id);
+  const checks = db.checks.filter(c => c.studentId == student.id);
+  const installments = db.installments.filter(i => i.studentId == student.id);
+
+  return `
+    <div class="parent-stats" style="margin-bottom:18px">
+      <div class="parent-stat primary"><div class="ps-ico">💰</div><div class="ps-label">شهریه</div><div class="ps-value">${money(total)}</div></div>
+      <div class="parent-stat success"><div class="ps-ico">✅</div><div class="ps-label">پرداخت‌شده</div><div class="ps-value">${money(paidAmt)}</div></div>
+      <div class="parent-stat ${debt > 0 ? 'danger' : 'success'}"><div class="ps-ico">${debt > 0 ? '⚠️' : '🎉'}</div><div class="ps-label">مانده</div><div class="ps-value">${money(debt)}</div></div>
+      <div class="parent-stat warning"><div class="ps-ico">📊</div><div class="ps-label">درصد</div><div class="ps-value">${payPct}%</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">💳 پرداخت‌ها (${payments.length})</h3>
+      ${payments.length ? `<div class="table-wrap"><table class="table" style="min-width:auto"><thead><tr><th>رسید</th><th>مبلغ</th><th>تاریخ</th><th>روش</th></tr></thead><tbody>${payments.map(p => `<tr><td>${p.receipt||'-'}</td><td style="color:#059669;font-weight:900">${money(p.amount)}</td><td>${p.date||'-'}</td><td>${p.method||'-'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">پرداختی ثبت نشده</div>'}
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">📝 چک‌ها (${checks.length})</h3>
+      ${checks.length ? `<div class="table-wrap"><table class="table" style="min-width:auto"><thead><tr><th>شماره</th><th>بانک</th><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead><tbody>${checks.map(c => { const [l, cl] = checkStatusLabel(c.status); return `<tr><td>${c.checkNumber||'-'}</td><td>${c.bankName||'-'}</td><td style="font-weight:900">${money(c.amount)}</td><td>${c.dueDate||'-'}</td><td><span class="badge ${cl}">${l}</span></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">چکی ثبت نشده</div>'}
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">📅 اقساط (${installments.length})</h3>
+      ${installments.length ? `<div class="table-wrap"><table class="table" style="min-width:auto"><thead><tr><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead><tbody>${installments.map(i => { const isPaid = i.paid; const isOverdue = !isPaid && isPast(i.due); const l = isPaid ? 'پرداخت شده' : isOverdue ? 'معوق' : 'در انتظار'; const cl = isPaid ? 'paid' : isOverdue ? 'overdue' : 'pending'; return `<tr><td style="font-weight:900">${money(i.amount)}</td><td>${i.due||'-'}</td><td><span class="badge ${cl}">${l}</span></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">قسطی ثبت نشده</div>'}
+    </div>
+  `;
+}
+
+function buildProfileGradesTab(student) {
+  const grades = db.grades.filter(g => (g.student_id || g.studentId) == student.id);
+  const avg = calcStudentAvg(student.id, '');
+  const classRank = calcClassRank(student.id, '');
+  const schoolRank = calcSchoolRank(student.id, '');
+
+  const bySubject = {};
+  grades.forEach(g => {
+    if (!bySubject[g.subject]) bySubject[g.subject] = [];
+    bySubject[g.subject].push(g);
+  });
+
+  const subjectsHTML = Object.entries(bySubject).map(([subj, arr]) => {
+    const valid = arr.filter(g => !g.is_absent && g.score !== null);
+    const avgSubj = valid.length ? valid.reduce((s, g) => s + ((+g.score||0)/(+g.max_score||20))*20, 0) / valid.length : 0;
+    const cls = gradeClass(avgSubj, 20);
+    const absentInSubj = arr.filter(g => g.is_absent).length;
+    return `<div style="padding:10px;background:#f8fafc;border-radius:10px;border:2px solid var(--line);margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:900;font-size:13px">${subj}</div>
+        <span class="grade-badge ${cls}">${avgSubj.toFixed(2)}</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">${arr.length} نمره${absentInSubj > 0 ? ` — ${absentInSubj} غایب` : ''}</div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="parent-stats" style="margin-bottom:18px">
+      <div class="parent-stat primary"><div class="ps-ico">📊</div><div class="ps-label">معدل</div><div class="ps-value">${avg.toFixed(2)}</div></div>
+      <div class="parent-stat success"><div class="ps-ico">📚</div><div class="ps-label">تعداد نمرات</div><div class="ps-value">${grades.length}</div></div>
+      <div class="parent-stat warning"><div class="ps-ico">🏅</div><div class="ps-label">رتبه کلاس</div><div class="ps-value">${classRank.rank || '-'}</div></div>
+      <div class="parent-stat primary"><div class="ps-ico">🎖️</div><div class="ps-label">رتبه مدرسه</div><div class="ps-value">${schoolRank.rank || '-'}</div></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">📖 نمرات به تفکیک درس</h3>
+      ${subjectsHTML || '<div class="empty">نمره‌ای ثبت نشده</div>'}
+    </div>
+  `;
+}
+
+function buildProfileAttendanceTab(student) {
+  const atts = db.attendance.filter(a => (a.student_id || a.studentId) == student.id);
+  const present = atts.filter(a => a.status === 'present').length;
+  const absent = atts.filter(a => a.status === 'absent').length;
+  const late = atts.filter(a => a.status === 'late').length;
+  const excused = atts.filter(a => a.status === 'excused').length;
+  const pct = atts.length ? Math.round((present / atts.length) * 100) : 0;
+
+  return `
+    <div class="parent-stats" style="margin-bottom:18px">
+      <div class="parent-stat success"><div class="ps-ico">✅</div><div class="ps-label">حاضر</div><div class="ps-value">${present}</div></div>
+      <div class="parent-stat danger"><div class="ps-ico">❌</div><div class="ps-label">غایب</div><div class="ps-value">${absent}</div></div>
+      <div class="parent-stat warning"><div class="ps-ico">⏰</div><div class="ps-label">تأخیر</div><div class="ps-value">${late}</div></div>
+      <div class="parent-stat primary"><div class="ps-ico">📝</div><div class="ps-label">موجه</div><div class="ps-value">${excused}</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px;background:linear-gradient(135deg,#f8fafc,#eef2ff)">
+      <div style="font-size:13px;font-weight:800;color:var(--primary-dark);margin-bottom:8px">📊 درصد حضور: ${pct}%</div>
+      <div style="background:#e2e8f0;border-radius:10px;height:18px;overflow:hidden">
+        <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#10b981,#059669);border-radius:10px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">📅 تاریخچه حضور (${atts.length})</h3>
+      ${atts.length ? `<div class="table-wrap"><table class="table" style="min-width:auto"><thead><tr><th>تاریخ</th><th>وضعیت</th><th>ساعت</th></tr></thead><tbody>${atts.slice(0, 50).map(a => { const [l, cl, ic] = attendanceBadge(a.status); return `<tr><td>${a.date||'-'}</td><td><span class="att-badge ${cl}">${ic} ${l}</span></td><td>${a.check_in||'-'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">رکوردی ثبت نشده</div>'}
+    </div>
+  `;
+}
+
+function buildProfileMessagesTab(student) {
+  const msgs = db.messages.filter(m => m.recipientId == student.id || m.studentId == student.id).slice(0, 30);
+  return `
+    <div class="card">
+      <h3 style="margin-top:0">💬 پیام‌ها (${msgs.length})</h3>
+      ${msgs.length ? msgs.map(m => `<div style="padding:12px;background:#f8fafc;border-radius:10px;margin-bottom:8px;border-right:4px solid var(--primary)">
+        <div style="font-size:11px;color:var(--muted);font-weight:700">${m.senderName || m.senderRole || '-'} — ${m.createdAt ? new Date(m.createdAt).toLocaleDateString('fa-IR') : '-'}</div>
+        <div style="font-size:13px;margin-top:6px;line-height:1.7">${m.body || m.text || '-'}</div>
+      </div>`).join('') : '<div class="empty">پیامی وجود ندارد</div>'}
+    </div>
+  `;
+}
+
+function buildProfileHomeworkTab(student) {
+  const hw = db.homework.filter(h => h.class === student.grade || h.grade === student.grade).slice(0, 20);
+  return `
+    <div class="card">
+      <h3 style="margin-top:0">📝 تکالیف (${hw.length})</h3>
+      ${hw.length ? hw.map(h => `<div style="padding:12px;background:#f8fafc;border-radius:10px;margin-bottom:8px;border-right:4px solid var(--info)">
+        <div style="font-weight:800;font-size:13px">${h.subject || '-'} — ${h.title || '-'}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">${h.description || h.body || '-'}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px">📅 مهلت: ${h.dueDate || '-'}</div>
+      </div>`).join('') : '<div class="empty">تکلیفی ثبت نشده</div>'}
+    </div>
+  `;
+}
+
+function buildProfileGoalsTab(student) {
+  return `
+    <div class="card">
+      <h3 style="margin-top:0">🎯 اهداف ترم</h3>
+      <div class="empty">این بخش به‌زودی فعال می‌شود — می‌توانید اهداف تحصیلی و مالی برای دانش‌آموز تعیین کنید.</div>
+    </div>
+  `;
+}
+
+function buildProfileChartsTab(student) {
+  return `
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin-top:0">📈 روند معدل</h3>
+      <div style="position:relative;height:200px"><canvas id="profileAvgChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">📊 مقایسه با کلاس</h3>
+      <div style="position:relative;height:200px"><canvas id="profileCompareChart"></canvas></div>
+    </div>
+  `;
+}
+
+function drawProfileCharts(student) {
+  if (typeof Chart === 'undefined') return;
+  
+  const grades = db.grades.filter(g => (g.student_id || g.studentId) == student.id && !g.is_absent);
+  const monthly = {};
+  grades.forEach(g => {
+    const dateStr = g.date || g.exam_date || g.created_at || '';
+    let m = -1;
+    try {
+      const parts = String(dateStr).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).split(/[\/\-]/).map(Number);
+      if (parts.length >= 3) m = parts[1] - 1;
+    } catch {}
+    if (m < 0 || m > 11) return;
+    const mn = MONTHS[m];
+    if (!monthly[mn]) monthly[mn] = [];
+    monthly[mn].push((+g.score||0)/(+g.max_score||20)*20);
+  });
+  
+  const labels = Object.keys(monthly);
+  const data = labels.map(k => monthly[k].reduce((a,b)=>a+b,0)/monthly[k].length);
+  
+  const ctx1 = document.getElementById('profileAvgChart');
+  if (ctx1 && labels.length) {
+    new Chart(ctx1, {
+      type: 'line',
+      data: { labels, datasets: [{ label: 'معدل', data, borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.1)', fill: true, tension: 0.4, borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 20 } } }
+    });
+  }
+  
+  const studentAvg = calcStudentAvg(student.id, '');
+  const classAvg = getClassAverage(student.grade, student.class, '');
+  
+  const ctx2 = document.getElementById('profileCompareChart');
+  if (ctx2) {
+    new Chart(ctx2, {
+      type: 'bar',
+      data: { labels: ['دانش‌آموز', 'میانگین کلاس'], datasets: [{ data: [studentAvg, classAvg], backgroundColor: ['#6366f1', '#94a3b8'], borderRadius: 8 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 20 } } }
+    });
+  }
+}
+
+function closeProfileDetail() {
+  activeProfileStudent = null;
+  const detailEl = document.getElementById('spProfileDetail');
+  const resultsEl = document.getElementById('spSearchResults');
+  if (detailEl) detailEl.style.display = 'none';
+  if (resultsEl) resultsEl.innerHTML = '<div class="empty">👆 نام یا کد دانش‌آموز را جستجو کنید</div>';
+  const inp = document.getElementById('spSearchInput');
+  if (inp) inp.value = '';
+}
 
 function renderStudentFinance() {
   const input = document.getElementById('sfSearchInput');
@@ -6904,6 +7331,19 @@ function bindFilterEvents() {
     if (el) el.addEventListener('input', renderTeacherGrades);
   });
 }
+  function bindStudentProfileEvents() {
+  const searchInput = document.getElementById('spSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      if (activeProfileStudent) {
+        activeProfileStudent = null;
+        document.getElementById('spProfileDetail').style.display = 'none';
+      }
+      searchProfileStudent(e.target.value);
+    });
+  }
+}
+
   function bindStudentFinanceEvents() {
   const searchInput = document.getElementById('sfSearchInput');
   if (searchInput) {
@@ -7238,6 +7678,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bindCheckEvents();
     bindGradeEvents();
     bindStudentFinanceEvents();
+    bindStudentProfileEvents();
     bindLogoClick();
   loadSchoolLogo();
   await checkExistingSession();
