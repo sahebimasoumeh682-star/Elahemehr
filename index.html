@@ -957,6 +957,7 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
     <button data-page="installments">📅 <span>اقساط</span></button>
         <button data-page="studentFinance">💰 <span>امور مالی دانش‌آموز</span></button> 
     <button data-page="studentProfile">📋 <span>پرونده دانش‌آموز</span></button>
+        <button data-page="academicYears">📅 <span>سال تحصیلی</span></button>
     <button data-page="discounts">🎁 <span>تخفیف‌ها</span></button>
     <button data-page="assets">🏫 <span>اموال مدرسه</span></button>
 
@@ -1505,6 +1506,14 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
     </div>
   </div>
 </section>
+  <section class="page" id="academicYears">
+  <div class="section-head">
+    <h2>📅 مدیریت سال تحصیلی</h2>
+    <button class="btn primary" id="btnNewAcademicYear">➕ شروع سال جدید</button>
+  </div>
+  <div id="academicYearsContent"></div>
+</section>
+
   <section class="page" id="studentProfile">
   <div class="section-head">
     <h2>📋 پرونده دانش‌آموز</h2>
@@ -4119,6 +4128,7 @@ function showPage(pageId) {
    if (pageId === 'grades') showGradesClassList();
     if (pageId === 'studentFinance') renderStudentFinance();
     if (pageId === 'studentProfile') renderStudentProfile();
+    if (pageId === 'academicYears') renderAcademicYears();
   if (pageId === 'attendance') renderAttendance();
   if (pageId === 'staff') renderStaff();
   if (pageId === 'checks') renderChecks();
@@ -4943,6 +4953,262 @@ let activeFinanceStudent = null;
 
 let activeProfileStudent = null;
 let activeProfileTab = 'finance';
+/* ============================================================
+   📅 مدیریت سال تحصیلی
+============================================================ */
+
+function getCurrentAcademicYear() {
+  const current = (db.academicYears || []).find(y => y.is_current);
+  if (current) return current.year_label;
+  return db.settings.year || '1405-1406';
+}
+
+function nextYearLabel(label) {
+  try {
+    const parts = String(label).split('-');
+    if (parts.length === 2) {
+      const y1 = parseInt(parts[0]) + 1;
+      const y2 = parseInt(parts[1]) + 1;
+      return `${y1}-${y2}`;
+    }
+  } catch {}
+  return '1406-1407';
+}
+
+function renderAcademicYears() {
+  const el = document.getElementById('academicYearsContent');
+  if (!el) return;
+
+  const currentYear = getCurrentAcademicYear();
+  const years = (db.academicYears && db.academicYears.length) 
+    ? db.academicYears 
+    : [{ year_label: currentYear, is_current: true }];
+
+  const yearsHTML = years
+    .slice()
+    .sort((a, b) => String(b.year_label).localeCompare(String(a.year_label)))
+    .map(y => {
+      const enrollCount = (db.enrollments || []).filter(e => e.academic_year === y.year_label).length;
+      const isCurrent = y.year_label === currentYear;
+      return `
+        <div style="padding:16px;background:${isCurrent ? 'linear-gradient(135deg,#eef2ff,#e0e7ff)' : '#fff'};border:2px solid ${isCurrent ? 'var(--primary)' : 'var(--line)'};border-radius:14px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:50px;height:50px;border-radius:12px;background:${isCurrent ? 'linear-gradient(135deg,#6366f1,#8b5cf6)' : '#e2e8f0'};color:${isCurrent ? '#fff' : '#64748b'};display:grid;place-items:center;font-size:22px">📅</div>
+              <div>
+                <div style="font-size:18px;font-weight:900;color:${isCurrent ? 'var(--primary-dark)' : 'var(--text)'}">${y.year_label} ${isCurrent ? '✅ (جاری)' : ''}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:4px">👥 ${enrollCount} ثبت‌نام شده</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${!isCurrent ? `<button class="btn blue" style="padding:8px 14px;font-size:12px" onclick="setCurrentYear('${y.year_label}')">تنظیم به‌عنوان جاری</button>` : ''}
+              <button class="btn green" style="padding:8px 14px;font-size:12px" onclick="viewYearEnrollments('${y.year_label}')">مشاهده ثبت‌نام‌ها</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+  el.innerHTML = `
+    <div class="card" style="margin-bottom:18px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border:2px solid var(--primary-light)">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <div style="font-size:13px;color:var(--muted);font-weight:700">سال تحصیلی جاری:</div>
+          <div style="font-size:26px;font-weight:900;color:var(--primary-dark);margin-top:4px">${currentYear}</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:13px;color:var(--muted);font-weight:700">دانش‌آموزان فعال:</div>
+          <div style="font-size:26px;font-weight:900;color:var(--primary-dark);margin-top:4px">${db.students.length}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">📋 لیست سال‌های تحصیلی</h3>
+      ${yearsHTML}
+    </div>
+  `;
+}
+
+async function setCurrentYear(yearLabel) {
+  if (!confirm(`سال تحصیلی «${yearLabel}» به‌عنوان سال جاری تنظیم شود؟`)) return;
+  try {
+    await sb.from('academic_years').update({ is_current: false }).neq('year_label', yearLabel);
+    await sb.from('academic_years').update({ is_current: true }).eq('year_label', yearLabel);
+    await sb.from('settings').update({ academic_year: yearLabel }).eq('id', true);
+    toast(`✅ سال تحصیلی ${yearLabel} تنظیم شد`, 'success');
+    await loadData();
+    renderAcademicYears();
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
+  }
+}
+
+function viewYearEnrollments(yearLabel) {
+  const list = (db.enrollments || []).filter(e => e.academic_year === yearLabel);
+  if (!list.length) {
+    openModal(`📋 ثبت‌نام‌های ${yearLabel}`, '<div class="empty">هیچ ثبت‌نامی برای این سال وجود ندارد</div>');
+    return;
+  }
+  const rows = list.map(e => {
+    const s = studentById(e.student_id);
+    return `<tr>
+      <td>${s ? `${s.name} ${s.family}` : '-'}</td>
+      <td>${e.grade || '-'}</td>
+      <td>${e.class_name || '-'}</td>
+      <td>${money(e.tuition || 0)}</td>
+      <td>${money(e.discount || 0)}</td>
+      <td><span class="badge ${e.status === 'active' ? 'paid' : 'pending'}">${e.status === 'active' ? 'فعال' : e.status === 'graduated' ? 'فارغ‌التحصیل' : 'منصرف'}</span></td>
+    </tr>`;
+  }).join('');
+  openModal(`📋 ثبت‌نام‌های ${yearLabel} (${list.length})`, `
+    <div class="table-wrap"><table class="table"><thead><tr><th>دانش‌آموز</th><th>پایه</th><th>کلاس</th><th>شهریه</th><th>تخفیف</th><th>وضعیت</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="modalfoot"><button class="btn red" onclick="document.getElementById('modal').classList.remove('show')">بستن</button></div>
+  `);
+}
+
+function openNewAcademicYearModal() {
+  const currentYear = getCurrentAcademicYear();
+  const next = nextYearLabel(currentYear);
+
+  const studentsHTML = db.students.map(s => {
+    const currentTuition = s.tuition || 0;
+    const currentDiscount = s.discount || 0;
+    return `
+      <tr>
+        <td style="font-weight:700;font-size:12.5px">${s.name} ${s.family}</td>
+        <td>${s.grade || '-'}</td>
+        <td>${s.class || '-'}</td>
+        <td><input type="number" class="newyear-tuition" data-sid="${s.id}" value="${currentTuition}" style="width:110px;padding:6px;border:2px solid #e2e8f0;border-radius:6px;font-size:12px"></td>
+        <td><input type="number" class="newyear-discount" data-sid="${s.id}" value="${currentDiscount}" style="width:100px;padding:6px;border:2px solid #e2e8f0;border-radius:6px;font-size:12px"></td>
+        <td style="text-align:center"><input type="checkbox" class="newyear-enroll" data-sid="${s.id}" checked style="width:20px;height:20px;accent-color:#10b981;cursor:pointer"></td>
+      </tr>
+    `;
+  }).join('');
+
+  const html = `
+    <div class="form">
+      <div class="formgrid">
+        <div>
+          <label>سال تحصیلی جدید</label>
+          <input id="ny_label" value="${next}" style="font-weight:800;font-size:16px;text-align:center">
+        </div>
+        <div>
+          <label>تاریخ شروع</label>
+          <input id="ny_start" value="${next.split('-')[0]}/07/01">
+        </div>
+        <div>
+          <label>تاریخ پایان</label>
+          <input id="ny_end" value="${next.split('-')[1]}/06/31">
+        </div>
+      </div>
+
+      <div style="margin-top:16px;padding:12px;background:#fef3c7;border:2px dashed #f59e0b;border-radius:10px;font-size:12.5px;color:#92400e;line-height:1.8">
+        ⚠️ <b>توجه:</b> با شروع سال جدید، برای دانش‌آموزانی که تیک «ثبت‌نام» دارند، یه رکورد ثبت‌نام جدید در سال ${next} ساخته می‌شه و شهریه‌ی جدید تعیین می‌شه.
+      </div>
+
+      <div style="margin-top:16px;max-height:400px;overflow-y:auto;border:2px solid var(--line);border-radius:10px">
+        <table class="table" style="min-width:auto">
+          <thead>
+            <tr>
+              <th>دانش‌آموز</th>
+              <th>پایه</th>
+              <th>کلاس</th>
+              <th>شهریه جدید</th>
+              <th>تخفیف</th>
+              <th>ثبت‌نام</th>
+            </tr>
+          </thead>
+          <tbody>${studentsHTML}</tbody>
+        </table>
+      </div>
+      <div id="ny_debugMsg" style="margin-top:12px;padding:10px;background:#fef3c7;border-radius:8px;font-size:12px;display:none"></div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="ny_save">🚀 شروع سال تحصیلی جدید</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal(`📅 شروع سال تحصیلی ${next}`, html);
+
+  document.getElementById('ny_save').addEventListener('click', async () => {
+    const debugEl = document.getElementById('ny_debugMsg');
+    debugEl.style.display = 'block';
+    debugEl.style.background = '#fef3c7';
+    debugEl.innerHTML = '⏳ در حال پردازش...';
+
+    const yearLabel = v('ny_label').trim();
+    const startDate = v('ny_start').trim();
+    const endDate = v('ny_end').trim();
+
+    if (!yearLabel) { debugEl.innerHTML = '❌ سال تحصیلی الزامی است'; return; }
+
+    if ((db.academicYears || []).some(y => y.year_label === yearLabel)) {
+      debugEl.innerHTML = '❌ این سال تحصیلی قبلاً ثبت شده';
+      return;
+    }
+
+    const enrollments = [];
+    document.querySelectorAll('.newyear-enroll').forEach(cb => {
+      if (cb.checked) {
+        const sid = cb.dataset.sid;
+        const tuition = parseFloat(document.querySelector(`.newyear-tuition[data-sid="${sid}"]`).value) || 0;
+        const discount = parseFloat(document.querySelector(`.newyear-discount[data-sid="${sid}"]`).value) || 0;
+        const student = studentById(sid);
+        if (student) {
+          let nextGrade = student.grade;
+          const gradeOrder = ['هفتم','هشتم','نهم'];
+          if (gradeOrder.includes(student.grade)) {
+            const idx = gradeOrder.indexOf(student.grade);
+            if (idx < gradeOrder.length - 1) nextGrade = gradeOrder[idx + 1];
+          }
+          enrollments.push({
+            student_id: parseInt(sid),
+            academic_year: yearLabel,
+            grade: nextGrade,
+            class_name: student.class,
+            tuition,
+            discount,
+            status: 'active'
+          });
+        }
+      }
+    });
+
+    if (!enrollments.length) { debugEl.innerHTML = '❌ هیچ دانش‌آموزی انتخاب نشده'; return; }
+
+    try {
+      const { error: yErr } = await sb.from('academic_years').insert({
+        year_label: yearLabel, is_current: false, start_date: startDate, end_date: endDate
+      });
+      if (yErr) throw yErr;
+
+      const { error: eErr } = await sb.from('enrollments').insert(enrollments);
+      if (eErr) throw eErr;
+
+      for (const en of enrollments) {
+        await sb.from('students').update({
+          tuition: en.tuition,
+          discount: en.discount,
+          grade: en.grade
+        }).eq('id', en.student_id);
+      }
+
+      debugEl.innerHTML = `✅ سال ${yearLabel} ساخته شد با ${enrollments.length} ثبت‌نام`;
+      debugEl.style.background = '#d1fae5';
+      toast(`✅ سال تحصیلی ${yearLabel} شروع شد`, 'success');
+      setTimeout(async () => {
+        document.getElementById('modal').classList.remove('show');
+        await loadData();
+        renderAcademicYears();
+      }, 1500);
+    } catch(e) {
+      debugEl.innerHTML = `❌ خطا: ${e.message}`;
+      debugEl.style.background = '#fee2e2';
+    }
+  });
+}
 
 function renderStudentProfile() {
   const resultsEl = document.getElementById('spSearchResults');
@@ -7337,6 +7603,11 @@ function bindFilterEvents() {
     if (el) el.addEventListener('input', renderTeacherGrades);
   });
 }
+  function bindAcademicYearEvents() {
+  const btn = document.getElementById('btnNewAcademicYear');
+  if (btn) btn.addEventListener('click', openNewAcademicYearModal);
+}
+
   function bindStudentProfileEvents() {
   const searchInput = document.getElementById('spSearchInput');
   if (searchInput) {
@@ -7685,6 +7956,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bindGradeEvents();
     bindStudentFinanceEvents();
     bindStudentProfileEvents();
+    bindAcademicYearEvents();
     bindLogoClick();
   loadSchoolLogo();
   await checkExistingSession();
