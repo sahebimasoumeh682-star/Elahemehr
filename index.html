@@ -1857,7 +1857,9 @@ let db = {
   grades: [], subjects: [], attendance: [],
   messages: [], announcements: [], homework: [], homeworkSubmissions: [],
   events: [], classSchedule: [],
-  teacherRatings: []
+  teacherRatings: [],
+  academicYears: [],
+  enrollments: []
 };
 
 /* ============================================================
@@ -2317,7 +2319,9 @@ async function loadData(){
     loadTable('homework_submissions', null, null),
     loadTable('events', 'event_date', true),
     loadTable('class_schedule', 'period', true),
-    loadTable('teacher_ratings', 'created_at', false)
+       loadTable('teacher_ratings', 'created_at', false),
+    loadTable('academic_years', 'created_at', false),
+    loadTable('enrollments', 'created_at', false)
   ]);
 
   db.settings = normalizeSettings(settingsData);
@@ -2348,6 +2352,8 @@ async function loadData(){
   db.events = (loaded[19] || []).map(mapEvent);
   db.classSchedule = (loaded[20] || []).map(mapScheduleItem);
   db.teacherRatings = loaded[21] || [];
+    db.academicYears = loaded[22] || [];
+  db.enrollments = loaded[23] || [];
   console.log('✅ دیتابیس لود شد:', {
     students: db.students.length,
     staff: db.staff.length,
