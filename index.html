@@ -1894,6 +1894,15 @@ function staffName(id){ const s = staffById(id); return s ? `${s.name} ${s.famil
   const debtPct = (debt / total) * 100;
   return debtPct >= 50;
 }
+function shouldLockStudent(student) {
+  if (!student) return false;
+  if (student.isLocked === true) return true;
+  const total = finalTuition(student);
+  if (total <= 0) return false;
+  const debt = balance(student);
+  const debtPct = (debt / total) * 100;
+  return debtPct >= 50;
+}
 
 function finalTuition(s){
   if (!s) return 0;
@@ -4330,7 +4339,7 @@ function renderStudents() {
             <td>
         <span class="badge ${stClass}">${stLabel}</span>
         ${s.isLocked ? '<br><span class="badge" style="background:#fee2e2;color:#991b1b;font-size:10px;margin-top:4px">🔒 مسدود</span>' : ''}
-            <td>
+                  <td>
         <div class="actions">
           <button class="btn ${shouldLockStudent(s) ? 'red' : 'green'}" style="padding:6px 10px;font-size:14px;min-width:38px" onclick="toggleStudentLock(${s.id}, ${shouldLockStudent(s) ? 'true' : 'false'})" title="${shouldLockStudent(s) ? 'باز کردن قفل' : 'قفل کردن'}">${shouldLockStudent(s) ? '🔒' : '🔓'}</button>
           <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editStudent(${s.id})">✏️</button>
