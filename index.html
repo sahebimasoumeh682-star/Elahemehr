@@ -4125,6 +4125,7 @@ function showPage(pageId) {
   if (pageId === 'reportcard') populateRcStudentSelect();
   if (pageId === 'dashboard') renderDashboard();
   if (pageId === 'students') renderStudents();
+    if (pageId === 'discounts') renderDiscounts();
   if (pageId === 'payments') renderPayments();
    if (pageId === 'grades') showGradesClassList();
     if (pageId === 'studentFinance') renderStudentFinance();
@@ -6225,6 +6226,188 @@ function printFinanceReport() {
   win.document.close();
   setTimeout(() => win.print(), 500);
 }
+/* ============================================================
+   🎁 فرم ثبت/ویرایش تخفیف
+============================================================ */
+
+function openDiscountForm(discountId) {
+  const isEdit = !!discountId;
+  const discount = isEdit ? db.discounts.find(x => x.id == discountId) : null;
+  if (isEdit && !discount) { toast('تخفیف یافت نشد', 'error'); return; }
+
+  // لیست دانش‌آموزان
+  const studentOptions = db.students
+    .slice()
+    .sort((a, b) => (a.family || '').localeCompare(b.family || '', 'fa'))
+    .map(s => `<option value="${s.id}" ${discount && discount.studentId == s.id ? 'selected' : ''}>${s.name || ''} ${s.family || ''} — ${s.grade || ''} ${s.class || ''} (کد: ${s.code || '-'})</option>`)
+    .join('');
+
+  // ⭐ انواع تخفیف
+  const DISCOUNT_TYPES = [
+    'تخفیف دوست و آشنا',
+    'تخفیف کمیته امداد',
+    'تخفیف همکار فرهنگی',
+    'تخفیف خواهر/برادر',
+    'تخفیف پرداخت نقدی',
+    'تخفیف دانش‌آموز ممتاز',
+    'تخفیف ایثارگران',
+    'تخفیف خانواده معظم شهدا',
+    'تخفیف کارکنان مدرسه',
+    'تخفیف ثبت‌نام زودهنگام',
+    'تخفیف معرفی دانش‌آموز جدید',
+    'تخفیف ورزشی',
+    'تخفیف هنری',
+    'تخفیف orphans (یتیم)',
+    'تخفیف سایر'
+  ];
+
+  const typeOptions = DISCOUNT_TYPES.map(t => 
+    `<option ${discount && (discount.reason === t || discount.type === t) ? 'selected' : ''}>${t}</option>`
+  ).join('');
+
+  const html = `
+    <div class="form">
+      <div class="formgrid">
+        <div class="full">
+          <label>دانش‌آموز *</label>
+          <select id="disc_student" style="width:100%">
+            <option value="">— انتخاب دانش‌آموز —</option>
+            ${studentOptions}
+          </select>
+        </div>
+        <div>
+          <label>نوع تخفیف *</label>
+          <select id="disc_type" style="width:100%">${typeOptions}</select>
+        </div>
+        <div>
+          <label>مبلغ تخفیف (ریال) *</label>
+          <input type="number" id="disc_amount" value="${discount ? (discount.amount || discount.discount || 0) : ''}" min="0" placeholder="مثلاً 2000000">
+        </div>
+        <div>
+          <label>تاریخ</label>
+          <input id="disc_date" value="${discount?.date || today()}">
+        </div>
+        <div class="full">
+          <label>توضیحات</label>
+          <textarea id="disc_desc" placeholder="توضیحات اختیاری...">${discount?.desc || discount?.description || ''}</textarea>
+        </div>
+      </div>
+      <div id="disc_errorMsg" style="margin-top:12px;padding:10px;background:#fee2e2;border-radius:8px;font-size:12px;color:#991b1b;display:none"></div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="disc_save">💾 ${isEdit ? 'ذخیره تغییرات' : 'ثبت تخفیف'}</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal(isEdit ? '✏️ ویرایش تخفیف' : '🎁 ثبت تخفیف جدید', html);
+
+  document.getElementById('disc_save').addEventListener('click', async () => {
+    const errEl = document.getElementById('disc_errorMsg');
+    errEl.style.display = 'none';
+
+    const studentId = v('disc_student');
+    const type = v('disc_type');
+    const amount = parseFloat(v('disc_amount')) || 0;
+    const date = v('disc_date') || today();
+    const desc = v('disc_desc').trim();
+
+    if (!studentId) { errEl.textContent = '❌ دانش‌آموز را انتخاب کنید'; errEl.style.display = 'block'; return; }
+    if (amount <= 0) { errEl.textContent = '❌ مبلغ تخفیف باید بیشتر از ۰ باشد'; errEl.style.display = 'block'; return; }
+
+    try {
+      let error;
+      if (isEdit) {
+        const res = await sb.from('discounts').update({
+          student_id: parseInt(studentId),
+          base_amount: 0,
+          discount_type: type,
+          amount: amount,
+          discount_amount: amount,
+          discount_date: date,
+          description: desc,
+          reason: type
+        }).eq('id', discountId);
+        error = res.error;
+      } else {
+        const res = await sb.from('discounts').insert({
+          student_id: parseInt(studentId),
+          base_amount: 0,
+          discount_type: type,
+          amount: amount,
+          discount_amount: amount,
+          discount_date: date,
+          description: desc,
+          reason: type
+        });
+        error = res.error;
+      }
+      if (error) throw error;
+
+      toast(isEdit ? '✅ تخفیف ویرایش شد' : '✅ تخفیف ثبت شد', 'success');
+      document.getElementById('modal').classList.remove('show');
+      await loadData();
+      renderDiscounts();
+    } catch(e) {
+      errEl.textContent = '❌ خطا: ' + (e.message || e);
+      errEl.style.display = 'block';
+    }
+  });
+}
+
+function editDiscount(id) {
+  openDiscountForm(id);
+}
+
+async function deleteDiscount(id) {
+  if (!confirm('حذف این تخفیف؟')) return;
+  try {
+    const { error } = await sb.from('discounts').delete().eq('id', id);
+    if (error) throw error;
+    toast('✅ تخفیف حذف شد', 'success');
+    await loadData();
+    renderDiscounts();
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
+  }
+}
+
+function renderDiscounts() {
+  const tbody = document.getElementById('discountTable');
+  if (!tbody) return;
+
+  const list = db.discounts.slice().sort((a, b) => {
+    const da = String(b.date || b.discount_date || '');
+    const db2 = String(a.date || a.discount_date || '');
+    return da.localeCompare(db2);
+  });
+
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">تخفیفی ثبت نشده است</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(d => {
+    const s = studentById(d.studentId || d.student_id);
+    const amount = d.amount || d.discount || d.discount_amount || 0;
+    const type = d.reason || d.type || d.discount_type || '-';
+    const date = d.date || d.discount_date || '-';
+    return `<tr>
+      <td>${s ? `${s.name} ${s.family}` : '-'}</td>
+      <td>${money(d.base || d.base_amount || 0)}</td>
+      <td style="color:#059669;font-weight:900">${money(amount)}</td>
+      <td>${money(Math.max(0, (d.base || d.base_amount || 0) - amount))}</td>
+      <td><span class="badge" style="background:#fef3c7;color:#92400e">${type}</span></td>
+      <td>${date}</td>
+      <td>
+        <div class="actions">
+          <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editDiscount(${d.id})">✏️</button>
+          <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deleteDiscount(${d.id})">🗑</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
 
 function renderStaff() {
   const search = (v('staffSearch') || '').toLowerCase();
@@ -8093,6 +8276,12 @@ function bindFilterEvents() {
     btnNew.addEventListener('click', () => openStudentForm(null));
   }
 }
+function bindDiscountEvents() {
+  const btnNew = document.getElementById('btnNewDiscount');
+  if (btnNew) {
+    btnNew.addEventListener('click', () => openDiscountForm(null));
+  }
+}
 
 function bindStaffEvents() {
   const btnNew = document.getElementById('btnNewStaff');
@@ -8356,6 +8545,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   bindTeacherTabs();
   bindTeacherEvents();
     bindStaffEvents();
+    bindDiscountEvents();
     bindCrisisButton();
     bindStudentEvents();
     bindPaymentEvents();
