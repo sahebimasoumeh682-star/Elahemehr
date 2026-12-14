@@ -4497,6 +4497,149 @@ function renderPayments() {
     </tr>`;
   }).join('');
 }
+function editPaymentAmount(paymentId, studentId) {
+  const payment = db.payments.find(p => p.id == paymentId);
+  if (!payment) { toast('پرداخت یافت نشد', 'error'); return; }
+
+  const student = studentById(studentId);
+  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
+
+  const html = `
+    <div class="form">
+      <div style="padding:14px;background:#eef2ff;border-radius:12px;margin-bottom:16px;border:2px solid var(--primary-light)">
+        <div style="font-weight:900;font-size:15px;color:var(--primary-dark);margin-bottom:6px">👩🏻‍🎓 ${student.name} ${student.family}</div>
+        <div style="font-size:12.5px;color:var(--muted)">رسید: ${payment.receipt || '-'} — ${payment.method || '-'} — ${payment.date || '-'}</div>
+      </div>
+
+      <div class="formgrid">
+        <div class="full">
+          <label>مبلغ پرداخت (ریال) *</label>
+          <input type="number" id="epa_amount" value="${payment.amount}" min="0" style="font-weight:900;font-size:18px;text-align:center">
+        </div>
+        <div>
+          <label>تاریخ</label>
+          <input id="epa_date" value="${payment.date || today()}">
+        </div>
+        <div>
+          <label>روش پرداخت</label>
+          <select id="epa_method">
+            ${['کارتخوان','کارت به کارت','واریز بانکی','نقدی','چک','سایر'].map(m => `<option ${payment.method === m ? 'selected' : ''}>${m}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label>شماره رسید</label>
+          <input id="epa_receipt" value="${payment.receipt || ''}">
+        </div>
+        <div>
+          <label>شماره پیگیری</label>
+          <input id="epa_tracking" value="${payment.tracking || ''}">
+        </div>
+        <div class="full">
+          <label>توضیحات</label>
+          <textarea id="epa_desc">${payment.desc || ''}</textarea>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;padding:14px;background:#f8fafc;border-radius:12px;border:2px solid var(--line)">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px">
+          <span style="color:var(--muted);font-weight:700">شهریه نهایی:</span>
+          <span style="font-weight:900;color:#4338ca">${money(finalTuition(student))}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px">
+          <span style="color:var(--muted);font-weight:700">مجموع پرداخت‌ها (بدون این یکی):</span>
+          <span style="font-weight:900;color:#059669">${money(paid(student) - (+payment.amount || 0))}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px">
+          <span style="color:var(--muted);font-weight:700">مانده بدهی (با مبلغ جدید):</span>
+          <span id="epa_debt" style="font-weight:900;color:#dc2626">—</span>
+        </div>
+      </div>
+
+      <div id="epa_errorMsg" style="margin-top:12px;padding:10px;background:#fee2e2;border-radius:8px;font-size:12px;color:#991b1b;display:none"></div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="epa_save">💾 ذخیره تغییرات</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal('✏️ ویرایش پرداخت', html);
+
+  const updateDebt = () => {
+    const newAmount = parseFloat(v('epa_amount')) || 0;
+    const otherPaid = paid(student) - (+payment.amount || 0);
+    const newTotalPaid = otherPaid + newAmount;
+    const newDebt = Math.max(0, finalTuition(student) - newTotalPaid);
+    const el = document.getElementById('epa_debt');
+    if (el) {
+      el.textContent = money(newDebt);
+      el.style.color = newDebt > 0 ? '#dc2626' : '#059669';
+    }
+  };
+  document.getElementById('epa_amount').addEventListener('input', updateDebt);
+  updateDebt();
+
+  document.getElementById('epa_save').addEventListener('click', async () => {
+    const errEl = document.getElementById('epa_errorMsg');
+    errEl.style.display = 'none';
+
+    const newAmount = parseFloat(v('epa_amount')) || 0;
+    const newDate = v('epa_date') || today();
+    const newMethod = v('epa_method');
+    const newReceipt = v('epa_receipt').trim();
+    const newTracking = v('epa_tracking').trim();
+    const newDesc = v('epa_desc').trim();
+
+    if (newAmount <= 0) { errEl.textContent = '❌ مبلغ باید بیشتر از ۰ باشد'; errEl.style.display = 'block'; return; }
+
+    try {
+      const { error } = await sb.from('payments').update({
+        amount: newAmount,
+        payment_date: newDate,
+        method: newMethod,
+        receipt: newReceipt || null,
+        tracking: newTracking || null,
+        description: newDesc || null
+      }).eq('id', paymentId);
+      if (error) throw error;
+
+      toast('✅ پرداخت ویرایش شد', 'success');
+      document.getElementById('modal').classList.remove('show');
+      await loadData();
+      // رفرش امور مالی
+      if (activeFinanceStudent && activeFinanceStudent.id == studentId) {
+        activeFinanceStudent = studentById(studentId);
+        renderFinanceDetail(activeFinanceStudent);
+      }
+      renderStudents();
+      renderPayments();
+    } catch(e) {
+      errEl.textContent = '❌ خطا: ' + (e.message || e);
+      errEl.style.display = 'block';
+    }
+  });
+}
+
+async function deletePaymentFromFinance(paymentId, studentId) {
+  const p = db.payments.find(x => x.id == paymentId);
+  if (!p) return;
+  const s = studentById(studentId);
+  if (!confirm(`🗑 حذف پرداخت ${money(p.amount)} از ${s ? s.name + ' ' + s.family : ''}؟`)) return;
+  try {
+    const { error } = await sb.from('payments').delete().eq('id', paymentId);
+    if (error) throw error;
+    toast('✅ پرداخت حذف شد', 'success');
+    await loadData();
+    if (activeFinanceStudent && activeFinanceStudent.id == studentId) {
+      activeFinanceStudent = studentById(studentId);
+      renderFinanceDetail(activeFinanceStudent);
+    }
+    renderStudents();
+    renderPayments();
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
+  }
+}
 
 async function deletePayment(id) {
   if (!confirm('حذف این پرداخت؟')) return;
@@ -5899,15 +6042,21 @@ function renderFinanceDetail(student) {
   // تخفیف‌ها
   const discounts = db.discounts.filter(d => d.studentId == student.id);
 
-  const paymentsHTML = payments.length ? `
+    const paymentsHTML = payments.length ? `
     <div class="table-wrap"><table class="table" style="min-width:auto">
-      <thead><tr><th>رسید</th><th>مبلغ</th><th>تاریخ</th><th>روش</th><th>پیگیری</th></tr></thead>
+      <thead><tr><th>رسید</th><th>مبلغ</th><th>تاریخ</th><th>روش</th><th>پیگیری</th><th>عملیات</th></tr></thead>
       <tbody>${payments.map(p => `<tr>
         <td>${p.receipt || '-'}</td>
         <td style="color:#059669;font-weight:900">${money(p.amount)}</td>
         <td>${p.date || '-'}</td>
         <td>${p.method || '-'}</td>
         <td>${p.tracking || '-'}</td>
+        <td>
+          <div class="actions">
+            <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editPaymentAmount(${p.id}, ${student.id})" title="ویرایش مبلغ">✏️</button>
+            <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deletePaymentFromFinance(${p.id}, ${student.id})" title="حذف">🗑</button>
+          </div>
+        </td>
       </tr>`).join('')}</tbody>
     </table></div>
   ` : '<div class="empty">پرداختی ثبت نشده</div>';
