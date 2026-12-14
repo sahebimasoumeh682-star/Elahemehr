@@ -1883,40 +1883,7 @@ function studentById(id){ return db.students.find(x => x.id == id); }
 function studentName(id){ const s = studentById(id); return s ? `${s.name} ${s.family}` : '-'; }
 function staffById(id){ return db.staff.find(x => x.id == id); }
 function staffName(id){ const s = staffById(id); return s ? `${s.name} ${s.family}` : '-'; }
-  function shouldLockStudent(student) {
-  if (!student) return false;
-  // اگه مدیر دستی قفل کرده
-  if (student.isLocked === true) return true;
-  // اگه مدیر دستی باز کرده (isLocked = false) → بر اساس بدهی
-  const total = finalTuition(student);
-  if (total <= 0) return false;
-  const debt = balance(student);
-  const debtPct = (debt / total) * 100;
-  return debtPct >= 50;
-}
-function shouldLockStudent(student) {
-  if (!student) return false;
-  if (student.isLocked === true) return true;
-  const total = finalTuition(student);
-  if (total <= 0) return false;
-  const debt = balance(student);
-  const debtPct = (debt / total) * 100;
-  return debtPct >= 50;
-}
-
-function finalTuition(s){
-  if (!s) return 0;
-  const base = +s.tuition || 0;
-  const directDiscount = +s.discount || 0;
-  // ⭐ جمع تخفیف‌های ثبت‌شده در جدول discounts
-  const extraDiscounts = (db.discounts || [])
-    .filter(d => (d.studentId || d.student_id) == s.id)
-    .reduce((sum, d) => {
-      const amt = +(d.amount || d.discount || d.discount_amount || 0);
-      return sum + (isNaN(amt) ? 0 : amt);
-    }, 0);
-  return Math.max(0, base - directDiscount - extraDiscounts);
-}
+function finalTuition(s){ return Math.max(0, (+s.tuition||0) - (+s.discount||0)); }
 function paid(s){ return db.payments.filter(p => p.studentId == s.id).reduce((a,b) => a + (+b.amount||0), 0); }
 function balance(s){ return Math.max(0, finalTuition(s) - paid(s)); }
 
@@ -4339,9 +4306,9 @@ function renderStudents() {
             <td>
         <span class="badge ${stClass}">${stLabel}</span>
         ${s.isLocked ? '<br><span class="badge" style="background:#fee2e2;color:#991b1b;font-size:10px;margin-top:4px">🔒 مسدود</span>' : ''}
-                  <td>
+      </td>
+            <td>
         <div class="actions">
-          <button class="btn ${shouldLockStudent(s) ? 'red' : 'green'}" style="padding:6px 10px;font-size:14px;min-width:38px" onclick="toggleStudentLock(${s.id}, ${shouldLockStudent(s) ? 'true' : 'false'})" title="${shouldLockStudent(s) ? 'باز کردن قفل' : 'قفل کردن'}">${shouldLockStudent(s) ? '🔒' : '🔓'}</button>
           <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editStudent(${s.id})">✏️</button>
           <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deleteStudent(${s.id})">🗑</button>
         </div>
@@ -4368,26 +4335,6 @@ async function toggleStudentLock(id, currentLocked) {
   } catch(e) {
     toast('خطا: ' + (e.message || e), 'error');
     console.error('toggleStudentLock:', e);
-  }
-}
-async function toggleStudentLock(id, currentLocked) {
-  const student = studentById(id);
-  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
-  
-  const newLocked = !currentLocked;
-  const action = newLocked ? 'قفل کردن' : 'باز کردن قفل';
-  const emoji = newLocked ? '🔒' : '🔓';
-  
-  if (!confirm(`${emoji} ${action} دسترسی «${student.name} ${student.family}» را تأیید می‌کنید؟`)) return;
-  
-  try {
-    const { error } = await sb.from('students').update({ is_locked: newLocked }).eq('id', id);
-    if (error) throw error;
-    toast(`✅ ${action} انجام شد`, 'success');
-    await loadData();
-    renderStudents();
-  } catch(e) {
-    toast('خطا: ' + (e.message || e), 'error');
   }
 }
 
@@ -8457,59 +8404,6 @@ function bindAuthButtons() {
     if (!s) { parentAuthMsg('کد یا شماره اشتباه است'); return; }
     parentStudent = s;
     parentAuthMsg('');
-        // ⭐ بررسی قفل
-    const isLocked = shouldLockStudent(s);
-    
-    if (isLocked) {
-      document.getElementById('authScreen').style.display = 'none';
-      document.getElementById('parentApp').style.display = 'block';
-      document.getElementById('mainApp').style.display = 'none';
-      document.getElementById('teacherApp').style.display = 'none';
-      
-      document.getElementById('parentName').textContent = `${s.name} ${s.family}`;
-      document.getElementById('parentCode').textContent = `کد: ${s.code || '-'}`;
-      document.getElementById('parentAvatar').textContent = (s.name || '؟')[0];
-      document.getElementById('parentYear').textContent = db.settings.year;
-      
-      const lockOverlay = document.getElementById('parentLockOverlay');
-      const parentMain = document.querySelector('.parent-main');
-      const parentTabs = document.querySelector('.parent-tabs');
-      const profileCard = document.getElementById('parentProfileCard');
-      
-      if (lockOverlay) lockOverlay.style.display = 'block';
-      if (parentMain) parentMain.style.display = 'none';
-      if (parentTabs) parentTabs.style.display = 'none';
-      if (profileCard) profileCard.style.display = 'none';
-      
-      return;
-    }
-    
-    // اگه قفل نبود، ادامه بده (پنل عادی)
-    document.getElementById('authScreen').style.display = 'none';
-    document.getElementById('parentApp').style.display = 'block';
-    document.getElementById('mainApp').style.display = 'none';
-    document.getElementById('teacherApp').style.display = 'none';
-    
-    document.getElementById('parentName').textContent = `${s.name} ${s.family}`;
-    document.getElementById('parentCode').textContent = `کد: ${s.code || '-'}`;
-    document.getElementById('parentAvatar').textContent = (s.name || '؟')[0];
-    document.getElementById('parentYear').textContent = db.settings.year;
-    
-    const lockOverlay = document.getElementById('parentLockOverlay');
-    const parentMain = document.querySelector('.parent-main');
-    const parentTabs = document.querySelector('.parent-tabs');
-    const profileCard = document.getElementById('parentProfileCard');
-    
-    if (lockOverlay) lockOverlay.style.display = 'none';
-    if (parentMain) parentMain.style.display = 'block';
-    if (parentTabs) parentTabs.style.display = 'flex';
-    if (profileCard) profileCard.style.display = 'flex';
-    
-    renderParentProfileCard();
-    renderParentFinance();
-    renderParentGrades();
-    renderParentAttendance();
-    renderParentPayments();
     document.getElementById('authScreen').style.display = 'none';
     document.getElementById('parentApp').style.display = 'block';
     document.getElementById('mainApp').style.display = 'none';
