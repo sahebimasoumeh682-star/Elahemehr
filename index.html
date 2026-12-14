@@ -1883,7 +1883,19 @@ function studentById(id){ return db.students.find(x => x.id == id); }
 function studentName(id){ const s = studentById(id); return s ? `${s.name} ${s.family}` : '-'; }
 function staffById(id){ return db.staff.find(x => x.id == id); }
 function staffName(id){ const s = staffById(id); return s ? `${s.name} ${s.family}` : '-'; }
-function finalTuition(s){ return Math.max(0, (+s.tuition||0) - (+s.discount||0)); }
+function finalTuition(s){
+  if (!s) return 0;
+  const base = +s.tuition || 0;
+  const directDiscount = +s.discount || 0;
+  // ⭐ جمع تخفیف‌های ثبت‌شده در جدول discounts
+  const extraDiscounts = (db.discounts || [])
+    .filter(d => (d.studentId || d.student_id) == s.id)
+    .reduce((sum, d) => {
+      const amt = +(d.amount || d.discount || d.discount_amount || 0);
+      return sum + (isNaN(amt) ? 0 : amt);
+    }, 0);
+  return Math.max(0, base - directDiscount - extraDiscounts);
+}
 function paid(s){ return db.payments.filter(p => p.studentId == s.id).reduce((a,b) => a + (+b.amount||0), 0); }
 function balance(s){ return Math.max(0, finalTuition(s) - paid(s)); }
 
