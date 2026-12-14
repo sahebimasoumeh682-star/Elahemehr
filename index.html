@@ -2229,7 +2229,8 @@ function mapSalary(r){
 function mapCheck(r){
   return { ...r, studentId: r.student_id, checkNumber: r.check_number,
     bankName: r.bank_name, issueDate: r.issue_date, dueDate: r.due_date,
-    holderName: r.holder_name, paymentId: r.payment_id };
+    holderName: r.holder_name, paymentId: r.payment_id,
+    deducted: r.deducted === true };
 }
 function mapAsset(r){ return { ...r, unitPrice: r.unit_price, purchaseDate: r.purchase_date, serialNumber: r.serial_number }; }
 function mapSmsLog(r){
@@ -5658,6 +5659,105 @@ function searchFinanceStudent(query) {
   </div>`;
   detailEl.style.display = 'none';
 }
+function editStudentFinance(studentId) {
+  const student = studentById(studentId);
+  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
+
+  const currentTuition = student.tuition || 0;
+  const currentDiscount = student.discount || 0;
+  const total = finalTuition(student);
+  const paidAmt = paid(student);
+  const debt = balance(student);
+
+  const html = `
+    <div class="form">
+      <div style="padding:14px;background:#eef2ff;border-radius:12px;margin-bottom:16px;border:2px solid var(--primary-light)">
+        <div style="font-weight:900;font-size:15px;color:var(--primary-dark);margin-bottom:6px">👩🏻‍🎓 ${student.name} ${student.family}</div>
+        <div style="font-size:12.5px;color:var(--muted)">${student.grade || '-'} / ${student.class || '-'} — کد: ${student.code || '-'}</div>
+      </div>
+
+      <div class="formgrid">
+        <div>
+          <label>شهریه کل (ریال)</label>
+          <input type="number" id="ef_tuition" value="${currentTuition}" min="0" style="font-weight:800">
+        </div>
+        <div>
+          <label>تخفیف (ریال)</label>
+          <input type="number" id="ef_discount" value="${currentDiscount}" min="0" style="font-weight:800">
+        </div>
+        <div>
+          <label>شهریه نهایی (خودکار)</label>
+          <input type="text" id="ef_total" value="${money(total)}" disabled style="background:#f1f5f9;font-weight:900;color:var(--primary-dark)">
+        </div>
+      </div>
+
+      <div style="margin-top:16px;padding:14px;background:#f8fafc;border-radius:12px;border:2px solid var(--line)">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px">
+          <span style="color:var(--muted);font-weight:700">پرداخت‌شده:</span>
+          <span style="font-weight:900;color:#059669">${money(paidAmt)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px">
+          <span style="color:var(--muted);font-weight:700">مانده بدهی:</span>
+          <span style="font-weight:900;color:${debt > 0 ? '#dc2626' : '#059669'}">${money(debt)}</span>
+        </div>
+      </div>
+
+      <div id="ef_errorMsg" style="margin-top:12px;padding:10px;background:#fee2e2;border-radius:8px;font-size:12px;color:#991b1b;display:none"></div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="ef_save">💾 ذخیره تغییرات</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal('✏️ ویرایش مالی دانش‌آموز', html);
+
+  // آپدیت خودکار «شهریه نهایی»
+  const updateTotal = () => {
+    const t = parseFloat(v('ef_tuition')) || 0;
+    const d = parseFloat(v('ef_discount')) || 0;
+    const final = Math.max(0, t - d);
+    const el = document.getElementById('ef_total');
+    if (el) el.value = money(final);
+  };
+  document.getElementById('ef_tuition').addEventListener('input', updateTotal);
+  document.getElementById('ef_discount').addEventListener('input', updateTotal);
+
+  document.getElementById('ef_save').addEventListener('click', async () => {
+    const errEl = document.getElementById('ef_errorMsg');
+    errEl.style.display = 'none';
+
+    const tuition = parseFloat(v('ef_tuition')) || 0;
+    const discount = parseFloat(v('ef_discount')) || 0;
+
+    if (discount > tuition) {
+      errEl.textContent = '❌ تخفیف نمی‌تواند بیشتر از شهریه باشد';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    try {
+      const { error } = await sb.from('students').update({
+        tuition,
+        discount
+      }).eq('id', studentId);
+      if (error) throw error;
+
+      toast('✅ اطلاعات مالی ذخیره شد', 'success');
+      document.getElementById('modal').classList.remove('show');
+      await loadData();
+      // رفرش صفحه‌ی امور مالی
+      if (activeFinanceStudent && activeFinanceStudent.id == studentId) {
+        activeFinanceStudent = studentById(studentId);
+        renderFinanceDetail(activeFinanceStudent);
+      }
+      renderStudents();
+    } catch(e) {
+      errEl.textContent = '❌ خطا: ' + (e.message || e);
+      errEl.style.display = 'block';
+    }
+  });
+}
 
 function selectFinanceStudent(id) {
   const student = studentById(id);
@@ -5672,9 +5772,12 @@ function renderFinanceDetail(student) {
   const printBtn = document.getElementById('btnSfPrint');
   if (!detailEl) return;
 
-  resultsEl.innerHTML = `<div style="padding:10px;background:#eef2ff;border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+   resultsEl.innerHTML = `<div style="padding:10px;background:#eef2ff;border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
     <span style="font-weight:800;font-size:13px;color:var(--primary-dark)">👩🏻‍🎓 ${student.name} ${student.family} — ${student.grade || ''} / ${student.class || ''}</span>
-    <button class="btn red" style="padding:6px 12px;font-size:12px" onclick="closeFinanceDetail()">✕ بستن</button>
+    <div style="display:flex;gap:6px">
+      <button class="btn green" style="padding:6px 12px;font-size:12px" onclick="editStudentFinance(${student.id})">✏️ ویرایش مالی</button>
+      <button class="btn red" style="padding:6px 12px;font-size:12px" onclick="closeFinanceDetail()">✕ بستن</button>
+    </div>
   </div>`;
 
   const total = finalTuition(student);
@@ -6211,14 +6314,64 @@ function renderChecks() {
       <td>${c.issueDate || '-'}</td>
       <td>${c.dueDate || '-'}</td>
       <td><span class="badge ${cls}">${label}</span></td>
-            <td>
+                      <td>
         <div class="actions">
-          <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editCheck(${c.id})">✏️</button>
+          ${c.status !== 'collected' ? `<button class="btn green" style="padding:6px 10px;font-size:12px" onclick="markCheckCollected(${c.id})" title="وصول شد">✅ وصول</button>` : `<span class="badge collected" style="font-size:10px">✅ وصول شده</span>`}
           <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deleteCheck(${c.id})">🗑</button>
         </div>
       </td>
     </tr>`;
   }).join('');
+}
+async function markCheckCollected(checkId) {
+  const check = db.checks.find(c => c.id == checkId);
+  if (!check) { toast('چک یافت نشد', 'error'); return; }
+  if (check.deducted) { toast('این چک قبلاً از بدهی کسر شده', 'warning'); return; }
+  if (check.status === 'collected') { toast('این چک قبلاً وصول شده', 'warning'); return; }
+
+  const student = studentById(check.studentId);
+  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
+
+  const amount = +check.amount || 0;
+  if (amount <= 0) { toast('مبلغ چک نامعتبر است', 'error'); return; }
+
+  if (!confirm(`✅ چک ${check.checkNumber || ''} به مبلغ ${money(amount)} وصول شد؟\n\nمبلغ از بدهی ${student.name} ${student.family} کسر می‌شود.`)) return;
+
+  try {
+    // ۱. ثبت یه پرداخت جدید (که توی تاریخچه‌ی پرداخت‌ها هم بیاد)
+    const receipt = `CHK-${check.checkNumber || checkId}`;
+    const { error: pErr } = await sb.from('payments').insert({
+      student_id: check.studentId,
+      amount,
+      payment_date: today(),
+      method: 'چک',
+      receipt,
+      tracking: check.checkNumber || null,
+      description: `وصول چک ${check.checkNumber || ''} — ${check.bankName || ''}`,
+      academic_year: getCurrentAcademicYear()
+    });
+    if (pErr) throw pErr;
+
+    // ۲. آپدیت وضعیت چک به collected + deducted
+    const { error: cErr } = await sb.from('checks').update({
+      status: 'collected',
+      deducted: true
+    }).eq('id', checkId);
+    if (cErr) throw cErr;
+
+    toast(`✅ چک وصول شد — ${money(amount)} از بدهی کسر شد`, 'success');
+    await loadData();
+    renderChecks();
+    renderStudents();
+    // اگه توی صفحه‌ی امور مالی بودیم، رفرش کن
+    if (activeFinanceStudent && activeFinanceStudent.id == check.studentId) {
+      activeFinanceStudent = studentById(check.studentId);
+      renderFinanceDetail(activeFinanceStudent);
+    }
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
+    console.error('markCheckCollected:', e);
+  }
 }
 
 async function deleteCheck(id) {
