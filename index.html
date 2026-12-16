@@ -7142,9 +7142,21 @@ function renderTeacherRatings() {
     grouped[tid].push(r);
   });
 
-  const rows = Object.keys(grouped).map(tid => {
+    const rows = Object.keys(grouped).map(tid => {
     const arr = grouped[tid];
-    const avg = arr.reduce((s, r) => s + (+r.rating || 0), 0) / arr.length;
+    // ⭐ محاسبه‌ی میانگین از question_ratings (اگه موجود باشه)
+    const allQ = [];
+    arr.forEach(r => {
+      const qr = r.question_ratings || r.questionRatings || {};
+      const vals = Object.values(qr).filter(v => v && v > 0);
+      if (vals.length) {
+        const qAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
+        allQ.push(qAvg);
+      } else if (r.rating) {
+        allQ.push(+r.rating);
+      }
+    });
+    const avg = allQ.length ? allQ.reduce((a, b) => a + b, 0) / allQ.length : 0;
     const t = staffById(tid);
     return { tid, name: t ? `${t.name} ${t.family}` : '-', role: t?.role || '-', count: arr.length, avg };
   }).sort((a, b) => b.avg - a.avg);
