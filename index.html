@@ -671,6 +671,7 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
       <button class="parent-tab" data-ptab="homework">📝 تکالیف</button>
       <button class="parent-tab" data-ptab="schedule">📆 برنامه هفتگی</button>
       <button class="parent-tab" data-ptab="payments">🧾 پرداخت‌ها</button>
+            <button class="parent-tab" data-ptab="ratings">⭐ نظرسنجی دبیران</button>
     </div>
 
     <div class="parent-panel active" id="parent-finance">
@@ -759,6 +760,17 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
         <h3 style="margin-top:0">🎓 پیش‌بینی معدل</h3>
         <p style="color:var(--muted);font-size:13px;line-height:1.9;margin:0 0 18px">💡 این پیش‌بینی بر اساس نمرات فعلی فرزند شما محاسبه می‌شود. معدل نهایی ممکن است متفاوت باشد.</p>
         <div id="parentForecastResult"></div>
+      </div>
+    </div>
+    <div class="parent-panel" id="parent-ratings">
+      <div class="card">
+        <h3 style="margin-top:0">⭐ نظرسنجی دبیران</h3>
+        <p style="color:var(--muted);font-size:13px;line-height:1.9;margin:0 0 18px">
+          💡 روی نام هر دبیر کلیک کنید تا نظرسنجی مربوط به او را تکمیل کنید.
+        </p>
+        <div id="parentRatingsContent">
+          <div class="empty">در حال بارگذاری...</div>
+        </div>
       </div>
     </div>
 
@@ -8518,6 +8530,196 @@ function parentLogout() {
   const lockOverlay = document.getElementById('parentLockOverlay');
   if (lockOverlay) lockOverlay.style.display = 'none';
 }
+/* ============================================================
+   ⭐ نظرسنجی دبیران — پنل اولیا/دانش‌آموز
+============================================================ */
+
+function renderParentRatingsList() {
+  const container = document.getElementById('parentRatingsContent');
+  if (!container || !parentStudent) return;
+
+  // پیدا کردن دبیرانی که به این دانش‌آموز نمره ثبت کردن
+  const studentGrades = db.grades.filter(g => (g.student_id || g.studentId) == parentStudent.id);
+  const teacherIds = new Set();
+  studentGrades.forEach(g => {
+    if (g.teacher_id) teacherIds.add(g.teacher_id);
+  });
+
+  let teachers = [];
+  if (teacherIds.size > 0) {
+    teachers = db.staff.filter(t => teacherIds.has(t.id));
+  } else {
+    teachers = db.staff.filter(t => t.role === 'دبیر');
+  }
+
+  if (!teachers.length) {
+    container.innerHTML = '<div class="empty">استادی برای نظرسنجی وجود ندارد</div>';
+    return;
+  }
+
+  const myRatings = db.teacherRatings.filter(r => (r.student_id || r.studentId) == parentStudent.id);
+
+  container.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
+    ${teachers.map(t => {
+      const existing = myRatings.find(r => (r.teacher_id || r.teacherId) == t.id);
+      return `
+        <div onclick="openTeacherRatingForm(${t.id})" style="padding:16px;background:#fff;border:2px solid var(--line);border-radius:14px;cursor:pointer;transition:all 0.25s;box-shadow:var(--shadow-sm)" onmouseover="this.style.transform='translateY(-3px)';this.style.borderColor='var(--primary)';this.style.boxShadow='var(--shadow-lg)'" onmouseout="this.style.transform='translateY(0)';this.style.borderColor='var(--line)';this.style.boxShadow='var(--shadow-sm)'">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+            <div style="width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:20px">${(t.name || '؟')[0]}</div>
+            <div style="flex:1">
+              <div style="font-weight:900;font-size:14px;color:var(--text)">${t.name} ${t.family}</div>
+              <div style="font-size:11.5px;color:var(--muted)">${t.role || 'دبیر'}</div>
+            </div>
+          </div>
+          ${existing ? `<div style="text-align:center;padding:6px;background:#d1fae5;border-radius:8px;font-size:12px;font-weight:800;color:#059669">✅ نظرسنجی ثبت شده — ${existing.rating} از ۵</div>` : `<div style="text-align:center;padding:6px;background:#fef3c7;border-radius:8px;font-size:12px;font-weight:800;color:#92400e">📝 نظرسنجی را تکمیل کنید</div>`}
+        </div>
+      `;
+    }).join('')}
+  </div>`;
+}
+
+function openTeacherRatingForm(teacherId) {
+  const teacher = staffById(teacherId);
+  if (!teacher) { toast('دبیر یافت نشد', 'error'); return; }
+  if (!parentStudent) { toast('ابتدا وارد شوید', 'error'); return; }
+
+  const existing = db.teacherRatings.find(r => 
+    (r.student_id || r.studentId) == parentStudent.id && 
+    (r.teacher_id || r.teacherId) == teacherId
+  );
+
+  // سوالات نظرسنجی
+  const questions = [
+    { id: 'q1', text: 'تسلط بر مطالب درسی', icon: '📚' },
+    { id: 'q2', text: 'نحوه تدریس و توضیح مفاهیم', icon: '👨‍🏫' },
+    { id: 'q3', text: 'برخورد محترمانه با دانش‌آموزان', icon: '🤝' },
+    { id: 'q4', text: 'پاسخ‌گویی به سوالات', icon: '💬' },
+    { id: 'q5', text: 'انتظار و سخت‌گیری منصفانه', icon: '⚖️' },
+    { id: 'q6', text: 'ایجاد انگیزه در دانش‌آموزان', icon: '🔥' }
+  ];
+
+  const savedRatings = existing?.question_ratings || existing?.questionRatings || {};
+
+  const questionsHTML = questions.map(q => {
+    const currentVal = savedRatings[q.id] || 0;
+    return `
+      <div style="padding:14px;background:#f8fafc;border-radius:12px;border:2px solid var(--line);margin-bottom:10px">
+        <div style="font-weight:800;font-size:13.5px;color:var(--text);margin-bottom:10px">${q.icon} ${q.text}</div>
+        <div style="display:flex;justify-content:center;gap:10px">
+          ${[1,2,3,4,5].map(star => `
+            <button class="qrating-star" data-qid="${q.id}" data-star="${star}" style="background:none;border:0;font-size:32px;cursor:pointer;transition:all 0.2s;filter:${star <= currentVal ? 'none' : 'grayscale(1) opacity(0.3)'}" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'">⭐</button>
+          `).join('')}
+        </div>
+        <div style="text-align:center;font-size:11.5px;font-weight:700;color:${currentVal > 0 ? '#d97706' : 'var(--muted)'};margin-top:6px" id="qtext-${q.id}">
+          ${currentVal > 0 ? `${currentVal} از ۵` : 'امتیاز دهید'}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const html = `
+    <div class="form">
+      <div style="padding:14px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:14px;margin-bottom:18px;border:2px solid var(--primary-light)">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:24px">${(teacher.name || '؟')[0]}</div>
+          <div>
+            <div style="font-weight:900;font-size:16px;color:var(--primary-dark)">${teacher.name} ${teacher.family}</div>
+            <div style="font-size:12.5px;color:var(--muted)">${teacher.role || 'دبیر'}</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:13px;font-weight:800;color:var(--primary-dark);margin-bottom:12px">📝 سوالات نظرسنجی (از ۱ تا ۵ ستاره)</div>
+      ${questionsHTML}
+
+      <div style="margin-top:14px">
+        <label style="display:block;font-size:13px;font-weight:800;color:var(--text);margin-bottom:8px">💬 نظر خود را در مورد این دبیر بنویسید (اختیاری)</label>
+        <textarea id="tr_comment" placeholder="نظر خود را بنویسید..." style="width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;font-size:13px;min-height:90px;font-family:inherit">${existing?.comment || ''}</textarea>
+      </div>
+
+      <div id="tr_errorMsg" style="margin-top:12px;padding:10px;background:#fee2e2;border-radius:8px;font-size:12px;color:#991b1b;display:none"></div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn green" id="tr_save">💾 ${existing ? 'به‌روزرسانی نظرسنجی' : 'ثبت نظرسنجی'}</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal(`⭐ نظرسنجی — ${teacher.name} ${teacher.family}`, html);
+
+  // ذخیره‌ی امتیاز هر سوال
+  const questionRatings = {};
+  questions.forEach(q => {
+    questionRatings[q.id] = savedRatings[q.id] || 0;
+  });
+
+  document.querySelectorAll('.qrating-star').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const qid = btn.dataset.qid;
+      const star = parseInt(btn.dataset.star);
+      questionRatings[qid] = star;
+      
+      document.querySelectorAll(`.qrating-star[data-qid="${qid}"]`).forEach(s => {
+        const sStar = parseInt(s.dataset.star);
+        s.style.filter = sStar <= star ? 'none' : 'grayscale(1) opacity(0.3)';
+      });
+      
+      const textEl = document.getElementById(`qtext-${qid}`);
+      if (textEl) {
+        textEl.textContent = `${star} از ۵`;
+        textEl.style.color = '#d97706';
+      }
+    });
+  });
+
+  document.getElementById('tr_save').addEventListener('click', async () => {
+    const errEl = document.getElementById('tr_errorMsg');
+    errEl.style.display = 'none';
+
+    // چک کن همه سوالات امتیاز گرفتن
+    const unanswered = questions.filter(q => !questionRatings[q.id] || questionRatings[q.id] === 0);
+    if (unanswered.length > 0) {
+      errEl.textContent = `❌ لطفاً به همه‌ی ${questions.length} سوال امتیاز دهید (${unanswered.length} سوال بی‌جواب)`;
+      errEl.style.display = 'block';
+      return;
+    }
+
+    // محاسبه‌ی میانگین
+    const total = Object.values(questionRatings).reduce((s, v) => s + v, 0);
+    const avgRating = total / questions.length;
+
+    const comment = v('tr_comment').trim();
+
+    try {
+      const payload = {
+        teacher_id: teacherId,
+        student_id: parentStudent.id,
+        rating: Math.round(avgRating * 100) / 100,
+        comment: comment || null,
+        question_ratings: questionRatings
+      };
+
+      let error;
+      if (existing) {
+        const res = await sb.from('teacher_ratings').update(payload).eq('id', existing.id);
+        error = res.error;
+      } else {
+        const res = await sb.from('teacher_ratings').insert(payload);
+        error = res.error;
+      }
+      if (error) throw error;
+
+      toast(existing ? '✅ نظرسنجی به‌روزرسانی شد' : '✅ نظرسنجی ثبت شد', 'success');
+      document.getElementById('modal').classList.remove('show');
+      await loadData();
+      renderParentRatingsList();
+    } catch(e) {
+      errEl.textContent = '❌ خطا: ' + (e.message || e);
+      errEl.style.display = 'block';
+      console.error('rating save:', e);
+    }
+  });
+}
 
 function bindParentTabs() {
   document.querySelectorAll('.parent-tab').forEach(tab => {
@@ -8528,6 +8730,10 @@ function bindParentTabs() {
       const id = 'parent-' + tab.dataset.ptab;
       const panel = document.getElementById(id);
       if (panel) panel.classList.add('active');
+      // ⭐ رندر نظرسنجی وقتی تب باز شد
+      if (tab.dataset.ptab === 'ratings') {
+        renderParentRatingsList();
+      }
     });
   });
 }
