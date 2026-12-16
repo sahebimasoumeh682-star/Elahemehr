@@ -8652,19 +8652,10 @@ function renderParentRatingsList() {
   const container = document.getElementById('parentRatingsContent');
   if (!container || !parentStudent) return;
 
-  // پیدا کردن دبیرانی که به این دانش‌آموز نمره ثبت کردن
-  const studentGrades = db.grades.filter(g => (g.student_id || g.studentId) == parentStudent.id);
-  const teacherIds = new Set();
-  studentGrades.forEach(g => {
-    if (g.teacher_id) teacherIds.add(g.teacher_id);
-  });
-
-  let teachers = [];
-  if (teacherIds.size > 0) {
-    teachers = db.staff.filter(t => teacherIds.has(t.id));
-  } else {
-    teachers = db.staff.filter(t => t.role === 'دبیر');
-  }
+    // ⭐ نمایش همه‌ی دبیرها (صرف‌نظر از نمره)
+  const teachers = db.staff.filter(t => 
+    t.role === 'دبیر' || t.role === 'مدیر' || t.role === 'معاون' || t.role === 'مشاور' || t.isTeacher === true
+  ).sort((a, b) => (a.family || '').localeCompare(b.family || '', 'fa'));
 
   if (!teachers.length) {
     container.innerHTML = '<div class="empty">استادی برای نظرسنجی وجود ندارد</div>';
