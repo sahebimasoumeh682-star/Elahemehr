@@ -1883,6 +1883,16 @@ function studentById(id){ return db.students.find(x => x.id == id); }
 function studentName(id){ const s = studentById(id); return s ? `${s.name} ${s.family}` : '-'; }
 function staffById(id){ return db.staff.find(x => x.id == id); }
 function staffName(id){ const s = staffById(id); return s ? `${s.name} ${s.family}` : '-'; }
+  function shouldLockStudent(student) {
+  if (!student) return false;
+  if (student.isLocked === true) return true;
+  const total = finalTuition(student);
+  if (total <= 0) return false;
+  const debt = balance(student);
+  const debtPct = (debt / total) * 100;
+  return debtPct >= 50;
+}
+
 function finalTuition(s){ return Math.max(0, (+s.tuition||0) - (+s.discount||0)); }
 function paid(s){ return db.payments.filter(p => p.studentId == s.id).reduce((a,b) => a + (+b.amount||0), 0); }
 function balance(s){ return Math.max(0, finalTuition(s) - paid(s)); }
@@ -4307,8 +4317,9 @@ function renderStudents() {
         <span class="badge ${stClass}">${stLabel}</span>
         ${s.isLocked ? '<br><span class="badge" style="background:#fee2e2;color:#991b1b;font-size:10px;margin-top:4px">🔒 مسدود</span>' : ''}
       </td>
-            <td>
+                  <td>
         <div class="actions">
+          <button class="btn ${shouldLockStudent(s) ? 'red' : 'green'}" style="padding:6px 10px;font-size:14px;min-width:38px" onclick="toggleStudentLock(${s.id}, ${shouldLockStudent(s) ? 'true' : 'false'})" title="${shouldLockStudent(s) ? 'باز کردن قفل' : 'قفل کردن'}">${shouldLockStudent(s) ? '🔒' : '🔓'}</button>
           <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="editStudent(${s.id})">✏️</button>
           <button class="btn red" style="padding:6px 10px;font-size:12px" onclick="deleteStudent(${s.id})">🗑</button>
         </div>
@@ -4335,6 +4346,26 @@ async function toggleStudentLock(id, currentLocked) {
   } catch(e) {
     toast('خطا: ' + (e.message || e), 'error');
     console.error('toggleStudentLock:', e);
+  }
+}
+async function toggleStudentLock(id, currentLocked) {
+  const student = studentById(id);
+  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
+  
+  const newLocked = !currentLocked;
+  const action = newLocked ? 'قفل کردن' : 'باز کردن قفل';
+  const emoji = newLocked ? '🔒' : '🔓';
+  
+  if (!confirm(`${emoji} ${action} دسترسی «${student.name} ${student.family}» را تأیید می‌کنید؟`)) return;
+  
+  try {
+    const { error } = await sb.from('students').update({ is_locked: newLocked }).eq('id', id);
+    if (error) throw error;
+    toast(`✅ ${action} انجام شد`, 'success');
+    await loadData();
+    renderStudents();
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
   }
 }
 
@@ -8418,7 +8449,7 @@ function bindAuthButtons() {
     const parentTabs = document.querySelector('.parent-tabs');
     const profileCard = document.getElementById('parentProfileCard');
 
-    if (s.isLocked) {
+        if (shouldLockStudent(s)) {
       if (lockOverlay) lockOverlay.style.display = 'block';
       if (parentMain) parentMain.style.display = 'none';
       if (parentTabs) parentTabs.style.display = 'none';
