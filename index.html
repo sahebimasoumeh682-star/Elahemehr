@@ -8686,7 +8686,7 @@ function openTeacherRatingForm(teacherId) {
 
     // محاسبه‌ی میانگین
     const total = Object.values(questionRatings).reduce((s, v) => s + v, 0);
-    const avgRating = total / questions.length;
+    const avgRating = Math.round((total / questions.length) * 100) / 100;
 
     const comment = v('tr_comment').trim();
 
@@ -8694,7 +8694,7 @@ function openTeacherRatingForm(teacherId) {
       const payload = {
         teacher_id: teacherId,
         student_id: parentStudent.id,
-        rating: Math.round(avgRating * 100) / 100,
+        rating: avgRating,
         comment: comment || null,
         question_ratings: questionRatings
       };
