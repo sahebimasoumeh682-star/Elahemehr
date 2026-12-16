@@ -4238,6 +4238,27 @@ function openStudentForm(studentId) {
         </div>
       </div>
     </div>
+          <div style="margin-top:16px;padding:16px;background:#f8fafc;border-radius:12px;border:2px solid var(--line)">
+        <label style="display:block;font-size:13px;font-weight:800;color:var(--primary-dark);margin-bottom:10px">📸 عکس دانش‌آموز (اختیاری)</label>
+        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+          <div id="stf_photoPreview" style="width:100px;height:120px;border-radius:12px;border:2px dashed var(--line);background:#fff;display:grid;place-items:center;overflow:hidden;flex-shrink:0">
+            ${student?.photoUrl 
+              ? `<img src="${student.photoUrl}" style="width:100%;height:100%;object-fit:cover">` 
+              : `<span style="font-size:36px;color:#cbd5e1">👩</span>`}
+          </div>
+          <div style="flex:1;min-width:200px">
+            <input type="file" id="stf_photoFile" accept="image/*" style="display:none">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn primary" id="stf_choosePhoto" style="padding:10px 16px;font-size:12.5px">📂 انتخاب عکس</button>
+              ${student?.photoUrl ? `<button type="button" class="btn red" id="stf_removePhoto" style="padding:10px 16px;font-size:12.5px">🗑 حذف عکس</button>` : ''}
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.7">
+              💡 عکس به‌صورت خودکار کوچک می‌شود (حداکثر ۲۰۰×۲۰۰ پیکسل)<br>
+              فرمت‌های مجاز: JPG, PNG, WebP
+            </div>
+          </div>
+        </div>
+      </div>
     <div class="modalfoot">
       <button class="btn green" id="stf_student_save">💾 ${isEdit ? 'ذخیره تغییرات' : 'ثبت دانش‌آموز'}</button>
       <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
@@ -4245,6 +4266,76 @@ function openStudentForm(studentId) {
   `;
 
   openModal(isEdit ? '✏️ ویرایش دانش‌آموز' : '👩🏻‍🎓 ثبت دانش‌آموز جدید', html);
+  // ⭐ منطق آپلود عکس
+  let selectedPhotoData = null;
+  const photoFileInput = document.getElementById('stf_photoFile');
+  const photoPreview = document.getElementById('stf_photoPreview');
+  const btnChoosePhoto = document.getElementById('stf_choosePhoto');
+  const btnRemovePhoto = document.getElementById('stf_removePhoto');
+
+  if (btnChoosePhoto) {
+    btnChoosePhoto.addEventListener('click', () => {
+      if (photoFileInput) photoFileInput.click();
+    });
+  }
+
+  if (photoFileInput) {
+    photoFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        toast('لطفاً یه فایل عکس انتخاب کنید', 'warning');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        toast('حجم عکس نباید بیشتر از ۵ مگابایت باشد', 'warning');
+        return;
+      }
+
+      // خواندن و کوچک کردن عکس
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          // کوچک کردن به حداکثر ۲۰۰×۲۰۰
+          const maxSize = 200;
+          let w = img.width;
+          let h = img.height;
+          if (w > h) {
+            if (w > maxSize) { h = h * (maxSize / w); w = maxSize; }
+          } else {
+            if (h > maxSize) { w = w * (maxSize / h); h = maxSize; }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+
+          selectedPhotoData = canvas.toDataURL('image/jpeg', 0.8);
+
+          if (photoPreview) {
+            photoPreview.innerHTML = `<img src="${selectedPhotoData}" style="width:100%;height:100%;object-fit:cover">`;
+          }
+          toast('✅ عکس آماده شد', 'success');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (btnRemovePhoto) {
+    btnRemovePhoto.addEventListener('click', () => {
+      if (!confirm('عکس حذف شود؟')) return;
+      selectedPhotoData = 'REMOVE';
+      if (photoPreview) photoPreview.innerHTML = '<span style="font-size:36px;color:#cbd5e1">👩</span>';
+      toast('🗑 عکس حذف شد — برای اعمال، ذخیره کنید', 'success');
+    });
+  }
 
   document.getElementById('stf_student_save').addEventListener('click', async () => {
     const code = v('stf_student_code').trim();
@@ -4263,7 +4354,7 @@ function openStudentForm(studentId) {
     if (!family) { toast('نام خانوادگی الزامی است', 'warning'); return; }
     if (!phone) { toast('شماره موبایل الزامی است', 'warning'); return; }
 
-    const payload = {
+       const payload = {
       code,
       name,
       family,
@@ -4276,6 +4367,13 @@ function openStudentForm(studentId) {
       tuition,
       discount
     };
+
+    // ⭐ اضافه کردن عکس به payload
+    if (selectedPhotoData === 'REMOVE') {
+      payload.photo_url = null;
+    } else if (selectedPhotoData) {
+      payload.photo_url = selectedPhotoData;
+    }
 
     try {
       let error;
