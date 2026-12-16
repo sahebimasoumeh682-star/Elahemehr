@@ -1426,6 +1426,13 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
   <div class="section-head">
     <h2>⭐ امتیازات اساتید</h2>
   </div>
+  <div class="card" style="margin-bottom:18px">
+    <h3 style="margin-top:0">📊 نمودار میانگین امتیازات دبیران</h3>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 16px">💡 میانگین امتیازات بر اساس نظرسنجی‌های دانش‌آموزان (از ۵)</p>
+    <div style="position:relative;height:400px">
+      <canvas id="teacherRatingsChart"></canvas>
+    </div>
+  </div>
   <div class="card">
     <p style="color:var(--muted);font-size:13.5px;line-height:1.9;margin:0 0 18px">
       💡 این امتیازات بر اساس نظرسنجی اولیا محاسبه می‌شود. هر اولیا به اساتید فرزندش از ۱ تا ۵ ستاره داده است.
@@ -7129,6 +7136,133 @@ function showTeacherRatingDetail(teacherId) {
 
   openModal(`⭐ جزئیات نظرسنجی — ${teacher.name} ${teacher.family}`, html);
 }
+/* ============================================================
+   📊 نمودار میله‌ای امتیازات دبیران
+============================================================ */
+
+let teacherRatingsChart = null;
+
+function drawTeacherRatingsChart() {
+  const canvas = document.getElementById('teacherRatingsChart');
+  if (!canvas) return;
+  if (typeof Chart === 'undefined') return;
+
+  // محاسبه‌ی میانگین هر دبیر
+  const grouped = {};
+  db.teacherRatings.forEach(r => {
+    const tid = r.teacher_id || r.teacherId;
+    if (!tid) return;
+    if (!grouped[tid]) grouped[tid] = [];
+    grouped[tid].push(r);
+  });
+
+  const rows = Object.keys(grouped).map(tid => {
+    const arr = grouped[tid];
+    const allQ = [];
+    arr.forEach(r => {
+      const qr = r.question_ratings || r.questionRatings || {};
+      const vals = Object.values(qr).filter(v => v && v > 0);
+      if (vals.length) {
+        const qAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
+        allQ.push(qAvg);
+      } else if (r.rating) {
+        allQ.push(+r.rating);
+      }
+    });
+    const avg = allQ.length ? allQ.reduce((a, b) => a + b, 0) / allQ.length : 0;
+    const t = staffById(tid);
+    return { name: t ? `${t.name} ${t.family}` : '-', avg, count: arr.length };
+  }).filter(x => x.avg > 0).sort((a, b) => b.avg - a.avg);
+
+  if (!rows.length) {
+    canvas.parentElement.innerHTML = '<div class="empty">هنوز نظرسنجی ثبت نشده است</div>';
+    return;
+  }
+
+  // تعیین رنگ بر اساس امتیاز
+  const backgroundColors = rows.map(r => {
+    if (r.avg >= 4.5) return 'rgba(16, 185, 129, 0.8)';  // سبز
+    if (r.avg >= 3.5) return 'rgba(99, 102, 241, 0.8)';  // بنفش
+    if (r.avg >= 2.5) return 'rgba(245, 158, 11, 0.8)';  // نارنجی
+    return 'rgba(239, 68, 68, 0.8)';  // قرمز
+  });
+
+  const borderColors = rows.map(r => {
+    if (r.avg >= 4.5) return 'rgb(5, 150, 105)';
+    if (r.avg >= 3.5) return 'rgb(79, 70, 229)';
+    if (r.avg >= 2.5) return 'rgb(217, 119, 6)';
+    return 'rgb(220, 38, 38)';
+  });
+
+  // Destroy previous chart
+  if (teacherRatingsChart) {
+    try { teacherRatingsChart.destroy(); } catch(e) {}
+  }
+
+  teacherRatingsChart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => r.name),
+      datasets: [{
+        label: 'میانگین امتیاز (از ۵)',
+        data: rows.map(r => r.avg),
+        backgroundColor: backgroundColors,
+        borderColor: borderColors,
+        borderWidth: 2,
+        borderRadius: 8,
+        barPercentage: 0.7,
+        categoryPercentage: 0.8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(30, 41, 59, 0.95)',
+          titleColor: '#fff',
+          bodyColor: '#fff',
+          borderColor: '#6366f1',
+          borderWidth: 1,
+          padding: 12,
+          titleFont: { size: 13, weight: 'bold' },
+          bodyFont: { size: 12 },
+          callbacks: {
+            label: function(context) {
+              return `میانگین: ${context.parsed.y.toFixed(2)} از ۵`;
+            },
+            afterLabel: function(context) {
+              const idx = context.dataIndex;
+              return `تعداد رأی: ${rows[idx].count} نفر`;
+            }
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          max: 5,
+          ticks: {
+            stepSize: 1,
+            font: { size: 11, weight: 'bold' },
+            color: '#64748b'
+          },
+          grid: { color: '#e2e8f0' }
+        },
+        x: {
+          ticks: {
+            font: { size: 10.5, weight: 'bold' },
+            color: '#475569',
+            maxRotation: 45,
+            minRotation: 45
+          },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+}
 
 function renderTeacherRatings() {
   const statsEl = document.getElementById('teacherRatingsStats');
@@ -7191,6 +7325,7 @@ function renderTeacherRatings() {
       </td>
     </tr>`;
   }).join('');
+    setTimeout(() => drawTeacherRatingsChart(), 100);
 }
 
 /* ============================================================
