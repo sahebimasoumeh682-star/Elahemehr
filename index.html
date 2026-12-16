@@ -7002,6 +7002,120 @@ function renderPhonebook() {
 /* ============================================================
    Teacher Ratings
 ============================================================ */
+  /* ============================================================
+   ⭐ جزئیات نظرسنجی یک استاد
+============================================================ */
+
+function showTeacherRatingDetail(teacherId) {
+  const teacher = staffById(teacherId);
+  if (!teacher) { toast('استاد یافت نشد', 'error'); return; }
+
+  const ratings = db.teacherRatings.filter(r => (r.teacher_id || r.teacherId) == teacherId);
+  
+  if (!ratings.length) {
+    openModal(`⭐ جزئیات نظرسنجی — ${teacher.name} ${teacher.family}`, `
+      <div class="empty">هنوز نظرسنجی برای این استاد ثبت نشده است</div>
+      <div class="modalfoot"><button class="btn red" onclick="document.getElementById('modal').classList.remove('show')">بستن</button></div>
+    `);
+    return;
+  }
+
+  const avg = ratings.reduce((s, r) => s + (+r.rating || 0), 0) / ratings.length;
+  const starCount = Math.round(avg);
+
+  // ⭐ سوالات نظرسنجی
+  const questions = [
+    { id: 'q1', text: 'تسلط بر مطالب درسی', icon: '📚' },
+    { id: 'q2', text: 'نحوه تدریس و توضیح مفاهیم', icon: '👨‍🏫' },
+    { id: 'q3', text: 'برخورد محترمانه با دانش‌آموزان', icon: '🤝' },
+    { id: 'q4', text: 'پاسخ‌گویی به سوالات', icon: '💬' },
+    { id: 'q5', text: 'انتظار و سخت‌گیری منصفانه', icon: '⚖️' },
+    { id: 'q6', text: 'ایجاد انگیزه در دانش‌آموزان', icon: '🔥' }
+  ];
+
+  // محاسبه‌ی میانگین هر سوال
+  const qStats = questions.map(q => {
+    const values = ratings
+      .map(r => (r.question_ratings || r.questionRatings || {})[q.id])
+      .filter(v => v && v > 0);
+    const qAvg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+    return { ...q, avg: qAvg, count: values.length };
+  });
+
+  const qStatsHTML = qStats.map(q => {
+    const pct = (q.avg / 5) * 100;
+    const color = q.avg >= 4 ? '#10b981' : q.avg >= 3 ? '#3b82f6' : q.avg >= 2 ? '#f59e0b' : '#ef4444';
+    return `
+      <div style="padding:12px;background:#f8fafc;border-radius:10px;border:2px solid var(--line);margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-weight:800;font-size:13px;color:var(--text)">${q.icon} ${q.text}</span>
+          <span style="font-weight:900;font-size:14px;color:${color}">${q.avg.toFixed(2)} / 5</span>
+        </div>
+        <div style="background:#e2e8f0;border-radius:6px;height:10px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:${color};border-radius:6px"></div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;font-weight:600">${q.count} رأی</div>
+      </div>
+    `;
+  }).join('');
+
+  // ⭐ نظرات دانش‌آموزان
+  const commentsHTML = ratings.filter(r => r.comment && r.comment.trim()).map(r => {
+    const s = studentById(r.student_id || r.studentId);
+    const studentName = s ? `${s.name} ${s.family}` : 'دانش‌آموز';
+    const studentGrade = s ? `${s.grade || ''} ${s.class || ''}` : '';
+    const stars = '⭐'.repeat(Math.round(r.rating || 0));
+    return `
+      <div style="padding:12px;background:#f8fafc;border-radius:10px;border-right:4px solid var(--primary);margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-weight:800;font-size:13px;color:var(--text)">${studentName} ${studentGrade ? '— ' + studentGrade : ''}</span>
+          <span style="font-size:14px">${stars}</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-soft);line-height:1.7">${r.comment}</div>
+      </div>
+    `;
+  }).join('');
+
+  const commentsCount = ratings.filter(r => r.comment && r.comment.trim()).length;
+
+  const html = `
+    <div style="padding:18px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:2px solid #fbbf24;border-radius:16px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:24px">${(teacher.name || '؟')[0]}</div>
+        <div style="flex:1">
+          <div style="font-weight:900;font-size:18px;color:#92400e">${teacher.name} ${teacher.family}</div>
+          <div style="font-size:13px;color:#a16207;margin-top:2px">${teacher.role || 'دبیر'}</div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:32px;font-weight:900;color:#d97706;line-height:1">${avg.toFixed(2)}</div>
+          <div style="font-size:11px;color:#92400e;font-weight:700">از ۵</div>
+          <div style="font-size:20px;margin-top:2px">${'⭐'.repeat(starCount)}${'☆'.repeat(5 - starCount)}</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;padding-top:10px;border-top:2px dashed #fbbf24;display:flex;justify-content:space-between;font-size:12.5px;color:#92400e;font-weight:700">
+        <span>👥 تعداد رأی: ${ratings.length} نفر</span>
+        <span>💬 تعداد نظر: ${commentsCount} نفر</span>
+      </div>
+    </div>
+
+    <div style="margin-bottom:16px">
+      <div style="font-size:14px;font-weight:900;color:var(--primary-dark);margin-bottom:10px">📊 میانگین امتیاز به تفکیک سوال</div>
+      ${qStatsHTML}
+    </div>
+
+    <div>
+      <div style="font-size:14px;font-weight:900;color:var(--primary-dark);margin-bottom:10px">💬 نظرات دانش‌آموزان (${commentsCount})</div>
+      ${commentsHTML || '<div class="empty">نظری ثبت نشده است</div>'}
+    </div>
+
+    <div class="modalfoot">
+      <button class="btn red" onclick="document.getElementById('modal').classList.remove('show')">بستن</button>
+    </div>
+  `;
+
+  openModal(`⭐ جزئیات نظرسنجی — ${teacher.name} ${teacher.family}`, html);
+}
+
 function renderTeacherRatings() {
   const statsEl = document.getElementById('teacherRatingsStats');
   const tbody = document.getElementById('teacherRatingsTable');
@@ -7046,7 +7160,7 @@ function renderTeacherRatings() {
       <td>${stars}</td>
       <td>
         <div class="actions">
-          <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="toast('جزئیات (به زودی)')">👁</button>
+                    <button class="btn blue" style="padding:6px 10px;font-size:12px" onclick="showTeacherRatingDetail(${r.tid})" title="مشاهده جزئیات">👁</button>
         </div>
       </td>
     </tr>`;
