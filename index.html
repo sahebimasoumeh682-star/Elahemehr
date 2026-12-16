@@ -7023,14 +7023,28 @@ function showTeacherRatingDetail(teacherId) {
   const avg = ratings.reduce((s, r) => s + (+r.rating || 0), 0) / ratings.length;
   const starCount = Math.round(avg);
 
-  // ⭐ سوالات نظرسنجی
+   // ⭐ سوالات نظرسنجی — ۲۰ سوال
   const questions = [
-    { id: 'q1', text: 'تسلط بر مطالب درسی', icon: '📚' },
-    { id: 'q2', text: 'نحوه تدریس و توضیح مفاهیم', icon: '👨‍🏫' },
-    { id: 'q3', text: 'برخورد محترمانه با دانش‌آموزان', icon: '🤝' },
-    { id: 'q4', text: 'پاسخ‌گویی به سوالات', icon: '💬' },
-    { id: 'q5', text: 'انتظار و سخت‌گیری منصفانه', icon: '⚖️' },
-    { id: 'q6', text: 'ایجاد انگیزه در دانش‌آموزان', icon: '🔥' }
+    { id: 'q1', text: 'دبیر تا چه اندازه بر محتوای درس تسلط علمی دارد؟', icon: '📚', section: 'بخش اول: دانش و مهارت تدریس' },
+    { id: 'q2', text: 'مطالب درسی را تا چه اندازه واضح، قابل‌فهم و متناسب با سطح کلاس توضیح می‌دهد؟', icon: '👨‍🏫' },
+    { id: 'q3', text: 'آیا دبیر برای تدریس از روش‌های متنوع و جذاب استفاده می‌کند؟', icon: '🎯' },
+    { id: 'q4', text: 'آیا بین مطالب کتاب درسی و مثال‌های کاربردی ارتباط برقرار می‌کند؟', icon: '🔗' },
+    { id: 'q5', text: 'آیا پس از تدریس، از میزان یادگیری و درک دانش‌آموزان اطمینان حاصل می‌کند؟', icon: '✅' },
+    { id: 'q6', text: 'دبیر تا چه اندازه نظم و مدیریت مناسبی در کلاس دارد؟', icon: '⚖️', section: 'بخش دوم: مدیریت کلاس و تعامل با دانش‌آموزان' },
+    { id: 'q7', text: 'آیا زمان کلاس به‌درستی مدیریت می‌شود و از زمان آموزشی به‌صورت مفید استفاده می‌شود؟', icon: '⏰' },
+    { id: 'q8', text: 'دبیر تا چه اندازه با دانش‌آموزان محترمانه و با آرامش برخورد می‌کند؟', icon: '🤝' },
+    { id: 'q9', text: 'آیا دبیر به سؤالات و ابهامات دانش‌آموزان با حوصله پاسخ می‌دهد؟', icon: '💬' },
+    { id: 'q10', text: 'آیا در کلاس فضای امن و مناسبی برای پرسیدن سؤال و بیان نظر وجود دارد؟', icon: '🛡️' },
+    { id: 'q11', text: 'آیا دبیر با تمام دانش‌آموزان برخوردی عادلانه و بدون تبعیض دارد؟', icon: '⚖️', section: 'بخش سوم: عدالت و اخلاق حرفه‌ای' },
+    { id: 'q12', text: 'آیا دبیر در برخورد با اشتباهات دانش‌آموزان، رفتاری منطقی و سازنده دارد؟', icon: '🧠' },
+    { id: 'q13', text: 'آیا دبیر از تحقیر، تمسخر یا مقایسه نامناسب دانش‌آموزان خودداری می‌کند؟', icon: '🚫' },
+    { id: 'q14', text: 'آیا دبیر به شخصیت، شرایط و تفاوت‌های فردی دانش‌آموزان احترام می‌گذارد؟', icon: '🌟' },
+    { id: 'q15', text: 'آیا سؤالات امتحانی و ارزشیابی‌ها متناسب با مطالب تدریس‌شده هستند؟', icon: '📝', section: 'بخش چهارم: ارزشیابی و پیگیری آموزشی' },
+    { id: 'q16', text: 'آیا دبیر معیارهای نمره‌دهی را به‌صورت شفاف و منصفانه اجرا می‌کند؟', icon: '🎓' },
+    { id: 'q17', text: 'آیا تکالیف و تمرین‌های ارائه‌شده متناسب با حجم و سطح مطالب درسی هستند؟', icon: '📖' },
+    { id: 'q18', text: 'آیا دبیر برای رفع اشکال و برطرف کردن نقاط ضعف دانش‌آموزان وقت کافی اختصاص می‌دهد؟', icon: '🕐' },
+    { id: 'q19', text: 'حضور این دبیر تا چه اندازه به پیشرفت علمی و افزایش علاقه شما به درس کمک کرده است؟', icon: '📈', section: 'بخش پنجم: اثربخشی آموزشی' },
+    { id: 'q20', text: 'در مجموع، عملکرد این دبیر را از نظر علمی، اخلاقی و آموزشی چگونه ارزیابی می‌کنید؟', icon: '🏆' }
   ];
 
   // محاسبه‌ی میانگین هر سوال
@@ -8807,26 +8821,57 @@ function openTeacherRatingForm(teacherId) {
     (r.teacher_id || r.teacherId) == teacherId
   );
 
-  // سوالات نظرسنجی
+    // ⭐ سوالات نظرسنجی — ۲۰ سوال در ۵ بخش
   const questions = [
-    { id: 'q1', text: 'تسلط بر مطالب درسی', icon: '📚' },
-    { id: 'q2', text: 'نحوه تدریس و توضیح مفاهیم', icon: '👨‍🏫' },
-    { id: 'q3', text: 'برخورد محترمانه با دانش‌آموزان', icon: '🤝' },
-    { id: 'q4', text: 'پاسخ‌گویی به سوالات', icon: '💬' },
-    { id: 'q5', text: 'انتظار و سخت‌گیری منصفانه', icon: '⚖️' },
-    { id: 'q6', text: 'ایجاد انگیزه در دانش‌آموزان', icon: '🔥' }
+    // بخش اول: دانش و مهارت تدریس
+    { id: 'q1', text: 'دبیر تا چه اندازه بر محتوای درس تسلط علمی دارد؟', icon: '📚', section: 'بخش اول: دانش و مهارت تدریس' },
+    { id: 'q2', text: 'مطالب درسی را تا چه اندازه واضح، قابل‌فهم و متناسب با سطح کلاس توضیح می‌دهد؟', icon: '👨‍🏫' },
+    { id: 'q3', text: 'آیا دبیر برای تدریس از روش‌های متنوع و جذاب استفاده می‌کند؟', icon: '🎯' },
+    { id: 'q4', text: 'آیا بین مطالب کتاب درسی و مثال‌های کاربردی ارتباط برقرار می‌کند؟', icon: '🔗' },
+    { id: 'q5', text: 'آیا پس از تدریس، از میزان یادگیری و درک دانش‌آموزان اطمینان حاصل می‌کند؟', icon: '✅' },
+
+    // بخش دوم: مدیریت کلاس و تعامل
+    { id: 'q6', text: 'دبیر تا چه اندازه نظم و مدیریت مناسبی در کلاس دارد؟', icon: '⚖️', section: 'بخش دوم: مدیریت کلاس و تعامل با دانش‌آموزان' },
+    { id: 'q7', text: 'آیا زمان کلاس به‌درستی مدیریت می‌شود و از زمان آموزشی به‌صورت مفید استفاده می‌شود؟', icon: '⏰' },
+    { id: 'q8', text: 'دبیر تا چه اندازه با دانش‌آموزان محترمانه و با آرامش برخورد می‌کند؟', icon: '🤝' },
+    { id: 'q9', text: 'آیا دبیر به سؤالات و ابهامات دانش‌آموزان با حوصله پاسخ می‌دهد؟', icon: '💬' },
+    { id: 'q10', text: 'آیا در کلاس فضای امن و مناسبی برای پرسیدن سؤال و بیان نظر وجود دارد؟', icon: '🛡️' },
+
+    // بخش سوم: عدالت و اخلاق حرفه‌ای
+    { id: 'q11', text: 'آیا دبیر با تمام دانش‌آموزان برخوردی عادلانه و بدون تبعیض دارد؟', icon: '⚖️', section: 'بخش سوم: عدالت و اخلاق حرفه‌ای' },
+    { id: 'q12', text: 'آیا دبیر در برخورد با اشتباهات دانش‌آموزان، رفتاری منطقی و سازنده دارد؟', icon: '🧠' },
+    { id: 'q13', text: 'آیا دبیر از تحقیر، تمسخر یا مقایسه نامناسب دانش‌آموزان خودداری می‌کند؟', icon: '🚫' },
+    { id: 'q14', text: 'آیا دبیر به شخصیت، شرایط و تفاوت‌های فردی دانش‌آموزان احترام می‌گذارد؟', icon: '🌟' },
+
+    // بخش چهارم: ارزشیابی و پیگیری آموزشی
+    { id: 'q15', text: 'آیا سؤالات امتحانی و ارزشیابی‌ها متناسب با مطالب تدریس‌شده هستند؟', icon: '📝', section: 'بخش چهارم: ارزشیابی و پیگیری آموزشی' },
+    { id: 'q16', text: 'آیا دبیر معیارهای نمره‌دهی را به‌صورت شفاف و منصفانه اجرا می‌کند؟', icon: '🎓' },
+    { id: 'q17', text: 'آیا تکالیف و تمرین‌های ارائه‌شده متناسب با حجم و سطح مطالب درسی هستند؟', icon: '📖' },
+    { id: 'q18', text: 'آیا دبیر برای رفع اشکال و برطرف کردن نقاط ضعف دانش‌آموزان وقت کافی اختصاص می‌دهد؟', icon: '🕐' },
+
+    // بخش پنجم: اثربخشی آموزشی
+    { id: 'q19', text: 'حضور این دبیر تا چه اندازه به پیشرفت علمی و افزایش علاقه شما به درس کمک کرده است؟', icon: '📈', section: 'بخش پنجم: اثربخشی آموزشی' },
+    { id: 'q20', text: 'در مجموع، عملکرد این دبیر را از نظر علمی، اخلاقی و آموزشی چگونه ارزیابی می‌کنید؟', icon: '🏆' }
   ];
 
   const savedRatings = existing?.question_ratings || existing?.questionRatings || {};
 
-  const questionsHTML = questions.map(q => {
+   // ⭐ نمایش سوالات با بخش‌بندی
+  const questionsHTML = questions.map((q, idx) => {
     const currentVal = savedRatings[q.id] || 0;
+    const sectionHeader = q.section 
+      ? `<div style="margin:20px 0 12px;padding:10px 14px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:10px;border-right:4px solid var(--primary);font-size:13px;font-weight:900;color:var(--primary-dark)">${q.section}</div>` 
+      : '';
     return `
+      ${sectionHeader}
       <div style="padding:14px;background:#f8fafc;border-radius:12px;border:2px solid var(--line);margin-bottom:10px">
-        <div style="font-weight:800;font-size:13.5px;color:var(--text);margin-bottom:10px">${q.icon} ${q.text}</div>
-        <div style="display:flex;justify-content:center;gap:10px">
+        <div style="font-weight:800;font-size:13px;color:var(--text);margin-bottom:10px;line-height:1.7">
+          <span style="display:inline-block;width:24px;height:24px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border-radius:50%;text-align:center;line-height:24px;font-size:11px;font-weight:900;margin-left:6px">${idx + 1}</span>
+          ${q.icon} ${q.text}
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px">
           ${[1,2,3,4,5].map(star => `
-            <button class="qrating-star" data-qid="${q.id}" data-star="${star}" style="background:none;border:0;font-size:32px;cursor:pointer;transition:all 0.2s;filter:${star <= currentVal ? 'none' : 'grayscale(1) opacity(0.3)'}" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'">⭐</button>
+            <button class="qrating-star" data-qid="${q.id}" data-star="${star}" style="background:none;border:0;font-size:28px;cursor:pointer;transition:all 0.2s;filter:${star <= currentVal ? 'none' : 'grayscale(1) opacity(0.3)'}" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'">⭐</button>
           `).join('')}
         </div>
         <div style="text-align:center;font-size:11.5px;font-weight:700;color:${currentVal > 0 ? '#d97706' : 'var(--muted)'};margin-top:6px" id="qtext-${q.id}">
@@ -8896,10 +8941,11 @@ function openTeacherRatingForm(teacherId) {
     errEl.style.display = 'none';
 
     // چک کن همه سوالات امتیاز گرفتن
-    const unanswered = questions.filter(q => !questionRatings[q.id] || questionRatings[q.id] === 0);
+       const unanswered = questions.filter(q => !questionRatings[q.id] || questionRatings[q.id] === 0);
     if (unanswered.length > 0) {
-      errEl.textContent = `❌ لطفاً به همه‌ی ${questions.length} سوال امتیاز دهید (${unanswered.length} سوال بی‌جواب)`;
+      errEl.textContent = `❌ لطفاً به همه‌ی ${questions.length} سوال امتیاز دهید (${unanswered.length} سوال بی‌جواب مونده)`;
       errEl.style.display = 'block';
+      errEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
