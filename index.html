@@ -1912,20 +1912,16 @@ function studentById(id){ return db.students.find(x => x.id == id); }
 function studentName(id){ const s = studentById(id); return s ? `${s.name} ${s.family}` : '-'; }
 function staffById(id){ return db.staff.find(x => x.id == id); }
 function staffName(id){ const s = staffById(id); return s ? `${s.name} ${s.family}` : '-'; }
-  function shouldLockStudent(student) {
+ function shouldLockStudent(student) {
   if (!student) return false;
-  // ⭐ اگه مدیر دستی قفل کرده → قفل
   if (student.isLocked === true) return true;
-  // ⭐ اگه مدیر دستی باز کرده (override) → باز (حتی با بدهی)
   if (student.lockOverride === true) return false;
-  // ⭐ قفل خودکار بر اساس بدهی
   const total = finalTuition(student);
   if (total <= 0) return false;
   const debt = balance(student);
   const debtPct = (debt / total) * 100;
   return debtPct >= 50;
 }
-
 function finalTuition(s){ return Math.max(0, (+s.tuition||0) - (+s.discount||0)); }
 function paid(s){ return db.payments.filter(p => p.studentId == s.id).reduce((a,b) => a + (+b.amount||0), 0); }
 function balance(s){ return Math.max(0, finalTuition(s) - paid(s)); }
@@ -4459,6 +4455,7 @@ function renderStudents() {
     </tr>`;
   }).join('');
 }
+
 async function toggleStudentLock(id, currentLocked) {
   const student = studentById(id);
   if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
@@ -4470,34 +4467,11 @@ async function toggleStudentLock(id, currentLocked) {
   if (!confirm(`${emoji} ${action} دسترسی «${student.name} ${student.family}» را تأیید می‌کنید؟`)) return;
   
   try {
-    // ⭐ وقتی مدیر دستی قفل/باز می‌کنه:
-    // - اگه قفل می‌کنه: is_locked = true، lock_override = false
-    // - اگه باز می‌کنه: is_locked = false، lock_override = true
     const updateData = newLocked 
       ? { is_locked: true, lock_override: false }
       : { is_locked: false, lock_override: true };
     
     const { error } = await sb.from('students').update(updateData).eq('id', id);
-    if (error) throw error;
-    toast(`✅ ${action} انجام شد`, 'success');
-    await loadData();
-    renderStudents();
-  } catch(e) {
-    toast('خطا: ' + (e.message || e), 'error');
-  }
-}
-async function toggleStudentLock(id, currentLocked) {
-  const student = studentById(id);
-  if (!student) { toast('دانش‌آموز یافت نشد', 'error'); return; }
-  
-  const newLocked = !currentLocked;
-  const action = newLocked ? 'قفل کردن' : 'باز کردن قفل';
-  const emoji = newLocked ? '🔒' : '🔓';
-  
-  if (!confirm(`${emoji} ${action} دسترسی «${student.name} ${student.family}» را تأیید می‌کنید؟`)) return;
-  
-  try {
-    const { error } = await sb.from('students').update({ is_locked: newLocked }).eq('id', id);
     if (error) throw error;
     toast(`✅ ${action} انجام شد`, 'success');
     await loadData();
