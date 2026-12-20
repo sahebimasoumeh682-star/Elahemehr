@@ -1461,6 +1461,12 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
 
   <!-- ⭐ مقایسه با میانگین مدرسه -->
   <div id="teacherRatingsComparison" style="margin-bottom:18px"></div>
+    <!-- ⭐ آنالیز هوشمند دبیران -->
+  <div class="card" style="margin-bottom:18px">
+    <h3 style="margin-top:0">🧠 آنالیز هوشمند دبیران</h3>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 16px">💡 تحلیل خودکار نقاط قوت و ضعف هر دبیر بر اساس نظرات دانش‌آموزان</p>
+    <div id="teacherRatingsAnalysis"></div>
+  </div>
 
   <!-- ⭐ نظرات اخیر دانش‌آموزان -->
   <div class="card" style="margin-bottom:18px">
@@ -7358,6 +7364,204 @@ function renderTeacherRatingsComparison() {
     </div>
   `;
 }
+/* ============================================================
+   🧠 آنالیز هوشمند دبیران
+============================================================ */
+
+function analyzeTeacherRatings(teacherId) {
+  const ratings = db.teacherRatings.filter(r => (r.teacher_id || r.teacherId) == teacherId);
+  if (!ratings.length) return null;
+
+  // سوالات با عنوان کامل
+  const questions = {
+    q1: 'تسلط بر محتوای درس',
+    q2: 'وضوح و قابل‌فهم بودن توضیحات',
+    q3: 'تنوع روش‌های تدریس',
+    q4: 'ارتباط با مثال‌های کاربردی',
+    q5: 'اطمینان از یادگیری دانش‌آموزان',
+    q6: 'نظم و مدیریت کلاس',
+    q7: 'مدیریت زمان کلاس',
+    q8: 'برخورد محترمانه با دانش‌آموزان',
+    q9: 'پاسخ‌گویی به سوالات',
+    q10: 'فضای امن برای پرسیدن سوال',
+    q11: 'برخورد عادلانه و بدون تبعیض',
+    q12: 'برخورد منطقی با اشتباهات',
+    q13: 'خودداری از تحقیر و تمسخر',
+    q14: 'احترام به شخصیت و تفاوت‌ها',
+    q15: 'تناسب سوالات امتحانی با تدریس',
+    q16: 'شفافیت و انصاف در نمره‌دهی',
+    q17: 'تناسب تکالیف با حجم مطالب',
+    q18: 'اختصاص وقت برای رفع اشکال',
+    q19: 'تاثیر بر پیشرفت علمی دانش‌آموز',
+    q20: 'ارزیابی کلی از عملکرد دبیر'
+  };
+
+  // محاسبه‌ی میانگین هر سوال
+  const qAvgs = {};
+  Object.keys(questions).forEach(qId => {
+    const vals = [];
+    ratings.forEach(r => {
+      const qr = r.question_ratings || r.questionRatings || {};
+      const v = qr[qId];
+      if (v && v > 0) vals.push(v);
+    });
+    qAvgs[qId] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+  });
+
+  // مرتب‌سازی سوالات
+  const sorted = Object.entries(qAvgs)
+    .filter(([_, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1]);
+
+  if (sorted.length < 3) return null;
+
+  // ۳ نقطه قوت (بالاترین)
+  const strengths = sorted.slice(0, 3).map(([qId, avg]) => ({
+    text: questions[qId],
+    avg,
+    qId
+  }));
+
+  // ۳ نقطه ضعف (پایین‌ترین)
+  const weaknesses = sorted.slice(-3).reverse().map(([qId, avg]) => ({
+    text: questions[qId],
+    avg,
+    qId
+  }));
+
+  // بخش‌ها
+  const sectionAvgs = {
+    'دانش و مهارت تدریس': (qAvgs.q1 + qAvgs.q2 + qAvgs.q3 + qAvgs.q4 + qAvgs.q5) / 5,
+    'مدیریت کلاس': (qAvgs.q6 + qAvgs.q7 + qAvgs.q8 + qAvgs.q9 + qAvgs.q10) / 5,
+    'عدالت و اخلاق': (qAvgs.q11 + qAvgs.q12 + qAvgs.q13 + qAvgs.q14) / 4,
+    'ارزشیابی و پیگیری': (qAvgs.q15 + qAvgs.q16 + qAvgs.q17 + qAvgs.q18) / 4,
+    'اثربخشی آموزشی': (qAvgs.q19 + qAvgs.q20) / 2
+  };
+
+  const bestSection = Object.entries(sectionAvgs).sort((a, b) => b[1] - a[1])[0];
+  const worstSection = Object.entries(sectionAvgs).sort((a, b) => a[1] - b[1])[0];
+
+  // میانگین کل
+  const allQ = sorted.map(([_, v]) => v);
+  const overallAvg = allQ.reduce((a, b) => a + b, 0) / allQ.length;
+
+  // تحلیل کلی
+  let analysisText = '';
+  if (overallAvg >= 4.5) {
+    analysisText = `عملکرد این دبیر در سطح <b>عالی</b> است. `;
+  } else if (overallAvg >= 3.5) {
+    analysisText = `عملکرد این دبیر در سطح <b>خوب</b> است. `;
+  } else if (overallAvg >= 2.5) {
+    analysisText = `عملکرد این دبیر در سطح <b>متوسط</b> است. `;
+  } else {
+    analysisText = `عملکرد این دبیر نیاز به <b>بهبود جدی</b> دارد. `;
+  }
+
+  analysisText += `قوی‌ترین بخش: <b>${bestSection[0]}</b> (${bestSection[1].toFixed(2)}) — `;
+  analysisText += `ضعیف‌ترین بخش: <b>${worstSection[0]}</b> (${worstSection[1].toFixed(2)}). `;
+
+  // پیشنهاد
+  let suggestion = '';
+  if (worstSection[0] === 'دانش و مهارت تدریس') {
+    suggestion = 'پیشنهاد: شرکت در کارگاه‌های روش تدریس و به‌روزرسانی دانش تخصصی.';
+  } else if (worstSection[0] === 'مدیریت کلاس') {
+    suggestion = 'پیشنهاد: شرکت در کارگاه مدیریت کلاس و تکنیک‌های کنترل کلاس.';
+  } else if (worstSection[0] === 'عدالت و اخلاق') {
+    suggestion = 'پیشنهاد: بازبینی رفتار با دانش‌آموزان و رعایت عدالت آموزشی.';
+  } else if (worstSection[0] === 'ارزشیابی و پیگیری') {
+    suggestion = 'پیشنهاد: بازبینی روش‌های ارزشیابی و اختصاص وقت بیشتر برای رفع اشکال.';
+  } else {
+    suggestion = 'پیشنهاد: افزایش تعامل با دانش‌آموزان و ایجاد انگیزه بیشتر.';
+  }
+  analysisText += suggestion;
+
+  return {
+    overallAvg,
+    strengths,
+    weaknesses,
+    sectionAvgs,
+    bestSection,
+    worstSection,
+    analysisText,
+    count: ratings.length
+  };
+}
+
+function renderTeacherRatingsAnalysis() {
+  const container = document.getElementById('teacherRatingsAnalysis');
+  if (!container) return;
+
+  const data = getTeacherRatingsData();
+  if (!data.length) {
+    container.innerHTML = '<div class="empty">هنوز نظرسنجی ثبت نشده است</div>';
+    return;
+  }
+
+  // مرتب‌سازی بر اساس میانگین (بالاترین اول)
+  const sortedData = data.slice().sort((a, b) => b.avg - a.avg);
+
+  const cardsHTML = sortedData.map(d => {
+    const analysis = analyzeTeacherRatings(d.tid);
+    if (!analysis) return '';
+
+    const avgColor = analysis.overallAvg >= 4.5 ? '#059669' 
+      : analysis.overallAvg >= 3.5 ? '#4f46e5' 
+      : analysis.overallAvg >= 2.5 ? '#d97706' 
+      : '#dc2626';
+    
+    const avgLabel = analysis.overallAvg >= 4.5 ? 'عالی'
+      : analysis.overallAvg >= 3.5 ? 'خوب'
+      : analysis.overallAvg >= 2.5 ? 'متوسط'
+      : 'نیاز به بهبود';
+
+    return `
+      <div style="padding:16px;background:#fff;border:2px solid var(--line);border-radius:14px;margin-bottom:12px">
+        <!-- هدر -->
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+          <div style="width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:20px;flex-shrink:0">${(d.name || '؟')[0]}</div>
+          <div style="flex:1;min-width:150px">
+            <div style="font-weight:900;font-size:15px;color:var(--text)">${d.name}</div>
+            <div style="font-size:12px;color:var(--muted)">${d.role} — ${d.count} رأی</div>
+          </div>
+          <div style="text-align:center;padding:8px 16px;background:${avgColor}15;border-radius:12px;border:2px solid ${avgColor}">
+            <div style="font-size:24px;font-weight:900;color:${avgColor};line-height:1">${analysis.overallAvg.toFixed(2)}</div>
+            <div style="font-size:10px;color:${avgColor};font-weight:700">${avgLabel}</div>
+          </div>
+        </div>
+
+        <!-- نقاط قوت -->
+        <div style="margin-bottom:12px;padding:12px;background:#f0fdf4;border-radius:10px;border-right:4px solid #10b981">
+          <div style="font-size:12.5px;font-weight:900;color:#166534;margin-bottom:8px">✅ نقاط قوت:</div>
+          ${analysis.strengths.map(s => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:12px">
+              <span style="color:#166534">• ${s.text}</span>
+              <span style="font-weight:900;color:#059669">${s.avg.toFixed(2)}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- نقاط ضعف -->
+        <div style="margin-bottom:12px;padding:12px;background:#fef2f2;border-radius:10px;border-right:4px solid #ef4444">
+          <div style="font-size:12.5px;font-weight:900;color:#991b1b;margin-bottom:8px">⚠️ نقاط ضعف:</div>
+          ${analysis.weaknesses.map(w => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:12px">
+              <span style="color:#991b1b">• ${w.text}</span>
+              <span style="font-weight:900;color:#dc2626">${w.avg.toFixed(2)}</span>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- تحلیل کلی -->
+        <div style="padding:12px;background:#eef2ff;border-radius:10px;border:1.5px dashed var(--primary)">
+          <div style="font-size:12.5px;font-weight:900;color:var(--primary-dark);margin-bottom:6px">🧠 تحلیل کلی:</div>
+          <div style="font-size:12px;color:var(--text-soft);line-height:1.9">${analysis.analysisText}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = cardsHTML;
+}
 
 function renderTeacherRatingsRecentComments() {
   const container = document.getElementById('teacherRatingsRecentComments');
@@ -7589,6 +7793,7 @@ function renderTeacherRatings() {
   renderTeacherRatingsRanking();
   renderTeacherRatingsComparison();
   renderTeacherRatingsRecentComments();
+    renderTeacherRatingsAnalysis();
 }
 
 /* ============================================================
