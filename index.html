@@ -1433,6 +1433,40 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
       <canvas id="teacherRatingsChart"></canvas>
     </div>
   </div>
+    <!-- ⭐ دبیران نیازمند توجه -->
+  <div id="teacherRatingsAttention" style="margin-bottom:18px"></div>
+
+  <!-- ⭐ رتبه‌بندی کامل -->
+  <div class="card" style="margin-bottom:18px">
+    <h3 style="margin-top:0">🏆 رتبه‌بندی کامل دبیران</h3>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>رتبه</th>
+            <th>نام دبیر</th>
+            <th>میانگین کل</th>
+            <th>📚 دانش</th>
+            <th>⚖️ مدیریت</th>
+            <th>🤝 اخلاق</th>
+            <th>📝 ارزشیابی</th>
+            <th>🏆 اثربخشی</th>
+            <th>تعداد رأی</th>
+          </tr>
+        </thead>
+        <tbody id="teacherRatingsRankingTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ⭐ مقایسه با میانگین مدرسه -->
+  <div id="teacherRatingsComparison" style="margin-bottom:18px"></div>
+
+  <!-- ⭐ نظرات اخیر دانش‌آموزان -->
+  <div class="card" style="margin-bottom:18px">
+    <h3 style="margin-top:0">💬 نظرات اخیر دانش‌آموزان</h3>
+    <div id="teacherRatingsRecentComments"></div>
+  </div>
   <div class="card">
     <p style="color:var(--muted);font-size:13.5px;line-height:1.9;margin:0 0 18px">
       💡 این امتیازات بر اساس نظرسنجی اولیا محاسبه می‌شود. هر اولیا به اساتید فرزندش از ۱ تا ۵ ستاره داده است.
@@ -7126,6 +7160,245 @@ function showTeacherRatingDetail(teacherId) {
 ============================================================ */
 
 let teacherRatingsChart = null;
+/* ============================================================
+   ⭐ توابع جدید نظرسنجی دبیران
+============================================================ */
+
+// بخش‌های سوالات
+const RATING_SECTIONS = [
+  { key: 'knowledge', label: '📚 دانش و مهارت تدریس', icon: '📚', qIds: ['q1','q2','q3','q4','q5'] },
+  { key: 'management', label: '⚖️ مدیریت کلاس', icon: '⚖️', qIds: ['q6','q7','q8','q9','q10'] },
+  { key: 'ethics', label: '🤝 عدالت و اخلاق', icon: '🤝', qIds: ['q11','q12','q13','q14'] },
+  { key: 'evaluation', label: '📝 ارزشیابی و پیگیری', icon: '📝', qIds: ['q15','q16','q17','q18'] },
+  { key: 'effectiveness', label: '🏆 اثربخشی آموزشی', icon: '🏆', qIds: ['q19','q20'] }
+];
+
+function getTeacherRatingsData() {
+  const grouped = {};
+  db.teacherRatings.forEach(r => {
+    const tid = r.teacher_id || r.teacherId;
+    if (!tid) return;
+    if (!grouped[tid]) grouped[tid] = [];
+    grouped[tid].push(r);
+  });
+
+  return Object.keys(grouped).map(tid => {
+    const arr = grouped[tid];
+    const t = staffById(tid);
+    
+    // میانگین کل
+    const allQ = [];
+    arr.forEach(r => {
+      const qr = r.question_ratings || r.questionRatings || {};
+      const vals = Object.values(qr).filter(v => v && v > 0);
+      if (vals.length) {
+        const qAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
+        allQ.push(qAvg);
+      } else if (r.rating) {
+        allQ.push(+r.rating);
+      }
+    });
+    const avg = allQ.length ? allQ.reduce((a, b) => a + b, 0) / allQ.length : 0;
+    
+    // میانگین هر بخش
+    const sectionAvgs = {};
+    RATING_SECTIONS.forEach(sec => {
+      const vals = [];
+      arr.forEach(r => {
+        const qr = r.question_ratings || r.questionRatings || {};
+        sec.qIds.forEach(qId => {
+          const v = qr[qId];
+          if (v && v > 0) vals.push(v);
+        });
+      });
+      sectionAvgs[sec.key] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+    });
+    
+    return {
+      tid,
+      name: t ? `${t.name} ${t.family}` : '-',
+      role: t?.role || '-',
+      avg,
+      count: arr.length,
+      sectionAvgs,
+      rawRatings: arr
+    };
+  }).filter(x => x.avg > 0).sort((a, b) => b.avg - a.avg);
+}
+
+function renderTeacherRatingsAttention() {
+  const container = document.getElementById('teacherRatingsAttention');
+  if (!container) return;
+
+  const data = getTeacherRatingsData();
+  const attention = data.filter(d => d.avg < 3);
+  
+  if (!attention.length) {
+    container.innerHTML = `
+      <div class="card" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:2px solid #86efac">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="font-size:32px">🎉</span>
+          <div>
+            <div style="font-weight:900;font-size:15px;color:#166534">هیچ دبیری نیاز به توجه فوری ندارد</div>
+            <div style="font-size:12.5px;color:#15803d;margin-top:2px">همه‌ی دبیران میانگین بالای ۳ دارند</div>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const itemsHTML = attention.map(d => {
+    const isRed = d.avg < 2.5;
+    const color = isRed ? '#dc2626' : '#f59e0b';
+    const bg = isRed ? '#fee2e2' : '#fef3c7';
+    const emoji = isRed ? '🔴' : '🟡';
+    const label = isRed ? 'نیاز به توجه فوری' : 'نیاز به بررسی';
+    return `
+      <div style="padding:12px 16px;background:${bg};border-right:4px solid ${color};border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:20px">${emoji}</span>
+          <div>
+            <div style="font-weight:900;font-size:14px;color:${color}">${d.name}</div>
+            <div style="font-size:11.5px;color:${color};opacity:0.85">${d.role} — ${d.count} رأی</div>
+          </div>
+        </div>
+        <div style="text-align:center">
+          <div style="font-size:20px;font-weight:900;color:${color}">${d.avg.toFixed(2)}</div>
+          <div style="font-size:10px;color:${color};font-weight:700">${label}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="card" style="background:linear-gradient(135deg,#fef2f2,#fee2e2);border:2px solid #fecaca">
+      <h3 style="margin-top:0;color:#991b1b">⚠️ دبیران نیازمند توجه (${attention.length})</h3>
+      ${itemsHTML}
+    </div>
+  `;
+}
+
+function renderTeacherRatingsRanking() {
+  const tbody = document.getElementById('teacherRatingsRankingTable');
+  if (!tbody) return;
+
+  const data = getTeacherRatingsData();
+  
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty">هنوز نظرسنجی ثبت نشده</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map((d, i) => {
+    const rank = i + 1;
+    const rankEmoji = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+    const avgColor = d.avg >= 4.5 ? '#059669' : d.avg >= 3.5 ? '#4f46e5' : d.avg >= 2.5 ? '#d97706' : '#dc2626';
+    
+    const sectionCell = (val) => {
+      const color = val >= 4.5 ? '#059669' : val >= 3.5 ? '#4f46e5' : val >= 2.5 ? '#d97706' : '#dc2626';
+      return `<span style="font-weight:900;color:${color}">${val.toFixed(2)}</span>`;
+    };
+    
+    return `<tr>
+      <td style="font-size:18px;text-align:center">${rankEmoji}</td>
+      <td style="font-weight:800">${d.name}</td>
+      <td><span style="font-size:16px;font-weight:900;color:${avgColor}">${d.avg.toFixed(2)}</span></td>
+      <td>${sectionCell(d.sectionAvgs.knowledge)}</td>
+      <td>${sectionCell(d.sectionAvgs.management)}</td>
+      <td>${sectionCell(d.sectionAvgs.ethics)}</td>
+      <td>${sectionCell(d.sectionAvgs.evaluation)}</td>
+      <td>${sectionCell(d.sectionAvgs.effectiveness)}</td>
+      <td style="text-align:center">${d.count}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderTeacherRatingsComparison() {
+  const container = document.getElementById('teacherRatingsComparison');
+  if (!container) return;
+
+  const data = getTeacherRatingsData();
+  if (!data.length) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const allAvgs = data.map(d => d.avg);
+  const schoolAvg = allAvgs.reduce((a, b) => a + b, 0) / allAvgs.length;
+  
+  const above = data.filter(d => d.avg > schoolAvg).length;
+  const equal = data.filter(d => Math.abs(d.avg - schoolAvg) < 0.1).length;
+  const below = data.filter(d => d.avg < schoolAvg - 0.1).length;
+
+  container.innerHTML = `
+    <div class="card" style="background:linear-gradient(135deg,#eef2ff,#e0e7ff);border:2px solid var(--primary-light)">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <h3 style="margin:0">📈 مقایسه با میانگین مدرسه</h3>
+        <div style="text-align:center;padding:8px 20px;background:#fff;border-radius:12px;border:2px solid var(--primary)">
+          <div style="font-size:11px;color:var(--muted);font-weight:700">میانگین کل مدرسه</div>
+          <div style="font-size:28px;font-weight:900;color:var(--primary-dark);line-height:1">${schoolAvg.toFixed(2)}</div>
+          <div style="font-size:10px;color:var(--muted)">از ۵</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+        <div style="padding:14px;background:#fff;border-radius:12px;border:2px solid #86efac;text-align:center">
+          <div style="font-size:24px;font-weight:900;color:#059669">${above}</div>
+          <div style="font-size:12px;color:#166534;font-weight:700">🟢 بالاتر از میانگین</div>
+        </div>
+        <div style="padding:14px;background:#fff;border-radius:12px;border:2px solid #fcd34d;text-align:center">
+          <div style="font-size:24px;font-weight:900;color:#d97706">${equal}</div>
+          <div style="font-size:12px;color:#92400e;font-weight:700">🟡 برابر میانگین</div>
+        </div>
+        <div style="padding:14px;background:#fff;border-radius:12px;border:2px solid #fca5a5;text-align:center">
+          <div style="font-size:24px;font-weight:900;color:#dc2626">${below}</div>
+          <div style="font-size:12px;color:#991b1b;font-weight:700">🔴 پایین‌تر از میانگین</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderTeacherRatingsRecentComments() {
+  const container = document.getElementById('teacherRatingsRecentComments');
+  if (!container) return;
+
+  // جمع‌آوری نظرات با اسم دبیر
+  const allComments = [];
+  db.teacherRatings.forEach(r => {
+    if (!r.comment || !r.comment.trim()) return;
+    const tid = r.teacher_id || r.teacherId;
+    const t = staffById(tid);
+    allComments.push({
+      teacherName: t ? `${t.name} ${t.family}` : '-',
+      rating: +r.rating || 0,
+      comment: r.comment.trim(),
+      createdAt: r.created_at || r.createdAt || ''
+    });
+  });
+
+  allComments.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const recent = allComments.slice(0, 10);
+
+  if (!recent.length) {
+    container.innerHTML = '<div class="empty">هنوز نظری ثبت نشده است</div>';
+    return;
+  }
+
+  container.innerHTML = recent.map(c => {
+    const stars = '⭐'.repeat(Math.round(c.rating));
+    const ratingColor = c.rating >= 4 ? '#059669' : c.rating >= 3 ? '#4f46e5' : c.rating >= 2 ? '#d97706' : '#dc2626';
+    return `
+      <div style="padding:14px;background:#f8fafc;border-radius:12px;border-right:4px solid var(--primary);margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+          <span style="font-weight:800;font-size:13px;color:var(--primary-dark)">👨‍🏫 ${c.teacherName}</span>
+          <span style="font-size:13px">${stars}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text-soft);line-height:1.8">${c.comment}</div>
+      </div>
+    `;
+  }).join('');
+}
 
 function drawTeacherRatingsChart() {
   const canvas = document.getElementById('teacherRatingsChart');
@@ -7311,6 +7584,11 @@ function renderTeacherRatings() {
     </tr>`;
   }).join('');
     setTimeout(() => drawTeacherRatingsChart(), 100);
+    // ⭐ رندر بخش‌های جدید
+  renderTeacherRatingsAttention();
+  renderTeacherRatingsRanking();
+  renderTeacherRatingsComparison();
+  renderTeacherRatingsRecentComments();
 }
 
 /* ============================================================
