@@ -1443,9 +1443,10 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
       <table class="table">
         <thead>
           <tr>
-            <th>رتبه</th>
+                        <th>رتبه</th>
             <th>نام دبیر</th>
-            <th>میانگین کل</th>
+            <th style="background:#fef3c7;color:#92400e">مجموع امتیازات</th>
+            <th>میانگین</th>
             <th>📚 دانش</th>
             <th>⚖️ مدیریت</th>
             <th>🤝 اخلاق</th>
@@ -7292,11 +7293,32 @@ function renderTeacherRatingsRanking() {
   const data = getTeacherRatingsData();
   
   if (!data.length) {
-    tbody.innerHTML = '<tr><td colspan="9" class="empty">هنوز نظرسنجی ثبت نشده</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="empty">هنوز نظرسنجی ثبت نشده</td></tr>';
     return;
   }
 
-  tbody.innerHTML = data.map((d, i) => {
+  // ⭐ محاسبه‌ی مجموع امتیازات هر دبیر
+  // برای هر رأی، میانگین سوالات اون رأی رو حساب می‌کنیم و جمع می‌زنیم
+  const dataWithTotal = data.map(d => {
+    let totalScore = 0;
+    d.rawRatings.forEach(r => {
+      const qr = r.question_ratings || r.questionRatings || {};
+      const vals = Object.values(qr).filter(v => v && v > 0);
+      if (vals.length) {
+        // میانگین سوالات این رأی
+        const avgThis = vals.reduce((a, b) => a + b, 0) / vals.length;
+        totalScore += avgThis;
+      } else if (r.rating) {
+        totalScore += +r.rating;
+      }
+    });
+    return { ...d, totalScore };
+  });
+
+  // ⭐ مرتب‌سازی بر اساس مجموع امتیازات (بالاترین اول)
+  dataWithTotal.sort((a, b) => b.totalScore - a.totalScore);
+
+  tbody.innerHTML = dataWithTotal.map((d, i) => {
     const rank = i + 1;
     const rankEmoji = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
     const avgColor = d.avg >= 4.5 ? '#059669' : d.avg >= 3.5 ? '#4f46e5' : d.avg >= 2.5 ? '#d97706' : '#dc2626';
@@ -7309,7 +7331,8 @@ function renderTeacherRatingsRanking() {
     return `<tr>
       <td style="font-size:18px;text-align:center">${rankEmoji}</td>
       <td style="font-weight:800">${d.name}</td>
-      <td><span style="font-size:16px;font-weight:900;color:${avgColor}">${d.avg.toFixed(2)}</span></td>
+      <td style="background:#fef3c7"><span style="font-size:16px;font-weight:900;color:#d97706">${d.totalScore.toFixed(2)}</span></td>
+      <td><span style="font-size:14px;font-weight:900;color:${avgColor}">${d.avg.toFixed(2)}</span></td>
       <td>${sectionCell(d.sectionAvgs.knowledge)}</td>
       <td>${sectionCell(d.sectionAvgs.management)}</td>
       <td>${sectionCell(d.sectionAvgs.ethics)}</td>
