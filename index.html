@@ -7075,7 +7075,14 @@ function renderChecks() {
     if (statusF && c.status !== statusF) return false;
     return true;
   });
-
+  // ⭐ مرتب‌سازی بر اساس حروف الفبای نام دانش‌آموز
+  list = list.slice().sort((a, b) => {
+    const sa = studentById(a.studentId) || {};
+    const sb = studentById(b.studentId) || {};
+    const nameA = `${sa.family || ''} ${sa.name || ''}`.trim();
+    const nameB = `${sb.family || ''} ${sb.name || ''}`.trim();
+    return nameA.localeCompare(nameB, 'fa');
+  });
   const statsEl = document.getElementById('checkStats');
   if (statsEl) {
     const pending = db.checks.filter(c => c.status === 'pending').reduce((s, c) => s + (+c.amount || 0), 0);
