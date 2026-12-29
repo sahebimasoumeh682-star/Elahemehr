@@ -7742,6 +7742,16 @@ function buildTeacherAnalysisHTML(teacherData, analysis) {
   const avgLabel = avg >= 4.5 ? 'عالی' : avg >= 3.5 ? 'خوب' : avg >= 2.5 ? 'متوسط' : 'نیاز به بهبود';
   const starCount = Math.round(avg);
 
+  // ⭐ محاسبه‌ی رتبه و مقایسه
+  const allData = getTeacherRatingsData().sort((a, b) => b.avg - a.avg);
+  const myRank = allData.findIndex(x => x.tid == d.tid) + 1;
+  const totalTeachers = allData.length;
+  const schoolAvg = allData.reduce((s, x) => s + x.avg, 0) / totalTeachers;
+  const diffFromAvg = avg - schoolAvg;
+  const rankEmoji = myRank === 1 ? '🥇' : myRank === 2 ? '🥈' : myRank === 3 ? '🥉' : '#' + myRank;
+  const rankColor = myRank <= 3 ? '#d97706' : myRank <= totalTeachers / 2 ? '#4f46e5' : '#dc2626';
+  const rankLabel = myRank <= 3 ? 'جزو برترین‌ها' : myRank <= totalTeachers / 2 ? 'بالاتر از میانه' : 'پایین‌تر از میانه';
+
   // نظرات (بدون نام)
   const comments = d.rawRatings
     .filter(r => r.comment && r.comment.trim())
@@ -7757,12 +7767,28 @@ function buildTeacherAnalysisHTML(teacherData, analysis) {
   ];
 
   const radarId = `pdfRadar_${d.tid}_${Date.now()}`;
+  const compareBarId = `pdfCompare_${d.tid}_${Date.now()}`;
+  const rankingChartId = `pdfRanking_${d.tid}_${Date.now()}`;
+
+  // ⭐ داده‌ی نمودار رتبه‌بندی (همه‌ی دبیران با هایلایت دبیر موردنظر)
+  const rankingData = {
+    labels: allData.map(x => x.name),
+    values: allData.map(x => x.avg),
+    highlightIdx: myRank - 1
+  };
+
+  // ⭐ داده‌ی نمودار مقایسه (دبیر vs میانگین مدرسه)
+  const compareData = {
+    labels: ['امتیاز این دبیر', 'میانگین مدرسه'],
+    values: [avg, schoolAvg],
+    diff: diffFromAvg
+  };
 
   return `
     <div class="pdf-teacher-page" style="width:190mm;min-height:270mm;background:#fff;padding:8mm;margin:0 auto;direction:rtl;font-family:'Estedad',Tahoma,sans-serif;page-break-after:always;box-sizing:border-box">
 
       <!-- هدر -->
-      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #6366f1;padding-bottom:10px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #6366f1;padding-bottom:10px;margin-bottom:12px">
         <div style="display:flex;align-items:center;gap:10px">
           <div style="width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:grid;place-items:center;font-size:22px">📊</div>
           <div>
@@ -7777,12 +7803,11 @@ function buildTeacherAnalysisHTML(teacherData, analysis) {
       </div>
 
       <!-- کارت دبیر -->
-      <div style="display:flex;align-items:center;gap:16px;padding:16px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:14px;border:2px solid #c7d2fe;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:16px;padding:16px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:14px;border:2px solid #c7d2fe;margin-bottom:12px">
         <div style="width:70px;height:70px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:28px;flex-shrink:0">${(d.name || '؟')[0]}</div>
         <div style="flex:1">
           <div style="font-size:20px;font-weight:900;color:#1e293b">${d.name}</div>
           <div style="font-size:13px;color:#64748b;font-weight:700">${d.role}</div>
-          <div style="font-size:11px;color:#64748b;margin-top:4px">👥 ${d.count} رأی از دانش‌آموزان / اولیا</div>
         </div>
         <div style="text-align:center;padding:10px 18px;background:#fff;border-radius:12px;border:2px solid ${avgColor}">
           <div style="font-size:32px;font-weight:900;color:${avgColor};line-height:1">${avg.toFixed(2)}</div>
@@ -7791,32 +7816,54 @@ function buildTeacherAnalysisHTML(teacherData, analysis) {
         </div>
       </div>
 
+      <!-- ⭐ کارت‌های رتبه و مقایسه -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px">
+        <!-- رتبه -->
+        <div style="padding:12px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border-radius:12px;border:2px solid ${rankColor};text-align:center">
+          <div style="font-size:26px;font-weight:900;color:${rankColor};line-height:1">${rankEmoji}</div>
+          <div style="font-size:10px;color:${rankColor};font-weight:800;margin-top:4px">رتبه در میان ${totalTeachers} دبیر</div>
+          <div style="font-size:9px;color:#64748b;margin-top:2px">${rankLabel}</div>
+        </div>
+        <!-- مقایسه با میانگین -->
+        <div style="padding:12px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:12px;border:2px solid #c7d2fe;text-align:center">
+          <div style="font-size:26px;font-weight:900;color:#4338ca;line-height:1">${diffFromAvg >= 0 ? '▲' : '▼'} ${Math.abs(diffFromAvg).toFixed(2)}</div>
+          <div style="font-size:10px;color:#4338ca;font-weight:800;margin-top:4px">${diffFromAvg >= 0 ? 'بالاتر از میانگین' : 'پایین‌تر از میانگین'}</div>
+          <div style="font-size:9px;color:#64748b;margin-top:2px">میانگین مدرسه: ${schoolAvg.toFixed(2)}</div>
+        </div>
+        <!-- وضعیت -->
+        <div style="padding:12px;background:linear-gradient(135deg,#f0fdf4,#dcfce7);border-radius:12px;border:2px solid ${avgColor};text-align:center">
+          <div style="font-size:20px;font-weight:900;color:${avgColor};line-height:1">${avgLabel}</div>
+          <div style="font-size:10px;color:${avgColor};font-weight:800;margin-top:4px">وضعیت کلی</div>
+          <div style="font-size:9px;color:#64748b;margin-top:2px">${analysis.analysisText.split('—')[0].replace(/<[^>]+>/g, '').trim()}</div>
+        </div>
+      </div>
+
       <!-- وضعیت کلی -->
-      <div style="padding:12px 16px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0;margin-bottom:14px">
-        <div style="font-size:12px;font-weight:900;color:#3730a3;margin-bottom:6px">🧠 تحلیل کلی:</div>
-        <div style="font-size:11px;color:#334155;line-height:2">${analysis.analysisText}</div>
+      <div style="padding:10px 14px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0;margin-bottom:12px">
+        <div style="font-size:11px;font-weight:900;color:#3730a3;margin-bottom:4px">🧠 تحلیل کلی:</div>
+        <div style="font-size:10px;color:#334155;line-height:1.9">${analysis.analysisText}</div>
       </div>
 
       <!-- نمودار راداری + بخش‌ها -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-        <div style="padding:10px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
-          <div style="font-size:11px;font-weight:900;color:#3730a3;margin-bottom:6px;text-align:center">🎯 نمودار تسلط بر بخش‌ها</div>
-          <div style="position:relative;height:180px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+        <div style="padding:8px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
+          <div style="font-size:10px;font-weight:900;color:#3730a3;margin-bottom:4px;text-align:center">🎯 نمودار تسلط بر بخش‌ها</div>
+          <div style="position:relative;height:160px">
             <canvas id="${radarId}" data-radar='${JSON.stringify({ labels: sections.map(s => s.label.replace(/[📚⚖️🤝📝🏆]\s*/g, '')), data: sections.map(s => s.val) }).replace(/'/g, '&#39;')}'></canvas>
           </div>
         </div>
-        <div style="padding:10px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
-          <div style="font-size:11px;font-weight:900;color:#3730a3;margin-bottom:8px">📊 امتیاز بخش‌ها:</div>
+        <div style="padding:8px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
+          <div style="font-size:10px;font-weight:900;color:#3730a3;margin-bottom:6px">📊 امتیاز بخش‌ها:</div>
           ${sections.map(s => {
             const pct = (s.val / 5) * 100;
             const color = s.val >= 4.5 ? '#059669' : s.val >= 3.5 ? '#4f46e5' : s.val >= 2.5 ? '#d97706' : '#dc2626';
             return `
-              <div style="margin-bottom:8px">
-                <div style="display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;color:#475569;margin-bottom:2px">
+              <div style="margin-bottom:6px">
+                <div style="display:flex;justify-content:space-between;font-size:9px;font-weight:700;color:#475569;margin-bottom:1px">
                   <span>${s.label}</span>
                   <span style="color:${color};font-weight:900">${s.val.toFixed(2)}</span>
                 </div>
-                <div style="background:#e2e8f0;border-radius:4px;height:8px;overflow:hidden">
+                <div style="background:#e2e8f0;border-radius:4px;height:7px;overflow:hidden">
                   <div style="width:${pct}%;height:100%;background:${color};border-radius:4px"></div>
                 </div>
               </div>
@@ -7825,21 +7872,37 @@ function buildTeacherAnalysisHTML(teacherData, analysis) {
         </div>
       </div>
 
+      <!-- ⭐ نمودار مقایسه با میانگین مدرسه -->
+      <div style="padding:10px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0;margin-bottom:12px">
+        <div style="font-size:10px;font-weight:900;color:#3730a3;margin-bottom:4px;text-align:center">📊 مقایسه امتیاز دبیر با میانگین مدرسه</div>
+        <div style="position:relative;height:120px">
+          <canvas id="${compareBarId}" data-compare='${JSON.stringify(compareData).replace(/'/g, '&#39;')}'></canvas>
+        </div>
+      </div>
+
+      <!-- ⭐ نمودار رتبه‌بندی همه‌ی دبیران -->
+      <div style="padding:10px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0;margin-bottom:12px">
+        <div style="font-size:10px;font-weight:900;color:#3730a3;margin-bottom:4px;text-align:center">🏆 رتبه‌بندی دبیر در میان همه‌ی دبیران (دبیر موردنظر با رنگ متفاوت)</div>
+        <div style="position:relative;height:180px">
+          <canvas id="${rankingChartId}" data-ranking='${JSON.stringify(rankingData).replace(/'/g, '&#39;')}'></canvas>
+        </div>
+      </div>
+
       <!-- نقاط قوت و ضعف -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-        <div style="padding:12px;background:#f0fdf4;border-radius:12px;border:1.5px solid #86efac">
-          <div style="font-size:12px;font-weight:900;color:#166534;margin-bottom:8px">✅ نقاط قوت:</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+        <div style="padding:10px;background:#f0fdf4;border-radius:12px;border:1.5px solid #86efac">
+          <div style="font-size:11px;font-weight:900;color:#166534;margin-bottom:6px">✅ نقاط قوت:</div>
           ${analysis.strengths.map(s => `
-            <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #bbf7d0">
+            <div style="display:flex;justify-content:space-between;padding:3px 0;font-size:10px;border-bottom:1px dashed #bbf7d0">
               <span style="color:#166534">• ${s.text}</span>
               <span style="font-weight:900;color:#059669">${s.avg.toFixed(2)}</span>
             </div>
           `).join('')}
         </div>
-        <div style="padding:12px;background:#fef2f2;border-radius:12px;border:1.5px solid #fca5a5">
-          <div style="font-size:12px;font-weight:900;color:#991b1b;margin-bottom:8px">⚠️ نقاط ضعف:</div>
+        <div style="padding:10px;background:#fef2f2;border-radius:12px;border:1.5px solid #fca5a5">
+          <div style="font-size:11px;font-weight:900;color:#991b1b;margin-bottom:6px">⚠️ نقاط ضعف:</div>
           ${analysis.weaknesses.map(w => `
-            <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #fecaca">
+            <div style="display:flex;justify-content:space-between;padding:3px 0;font-size:10px;border-bottom:1px dashed #fecaca">
               <span style="color:#991b1b">• ${w.text}</span>
               <span style="font-weight:900;color:#dc2626">${w.avg.toFixed(2)}</span>
             </div>
@@ -7848,30 +7911,31 @@ function buildTeacherAnalysisHTML(teacherData, analysis) {
       </div>
 
       <!-- نظرات دانش‌آموزان (بدون نام) -->
-      <div style="padding:12px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
-        <div style="font-size:12px;font-weight:900;color:#3730a3;margin-bottom:8px">💬 نظرات دانش‌آموزان / اولیا (${comments.length} نظر — بدون نام)</div>
+      <div style="padding:10px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
+        <div style="font-size:11px;font-weight:900;color:#3730a3;margin-bottom:6px">💬 نظرات دانش‌آموزان / اولیا (بدون نام)</div>
         ${comments.length ? comments.map(c => {
           const stars = '⭐'.repeat(Math.round(c.rating));
           const color = c.rating >= 4 ? '#059669' : c.rating >= 3 ? '#4f46e5' : c.rating >= 2 ? '#d97706' : '#dc2626';
           return `
-            <div style="padding:8px 10px;background:#fff;border-radius:8px;border-right:3px solid ${color};margin-bottom:6px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-                <span style="font-size:10px;color:#64748b;font-weight:700">💬 یک دانش‌آموز / ولی</span>
-                <span style="font-size:11px">${stars}</span>
+            <div style="padding:6px 8px;background:#fff;border-radius:8px;border-right:3px solid ${color};margin-bottom:5px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+                <span style="font-size:9px;color:#64748b;font-weight:700">💬 یک دانش‌آموز / ولی</span>
+                <span style="font-size:10px">${stars}</span>
               </div>
-              <div style="font-size:10.5px;color:#334155;line-height:1.8">${c.comment}</div>
+              <div style="font-size:10px;color:#334155;line-height:1.7">${c.comment}</div>
             </div>
           `;
-        }).join('') : '<div style="text-align:center;font-size:11px;color:#94a3b8;padding:10px">نظری ثبت نشده است</div>'}
+        }).join('') : '<div style="text-align:center;font-size:10px;color:#94a3b8;padding:8px">نظری ثبت نشده است</div>'}
       </div>
 
       <!-- فوتر -->
-      <div style="text-align:center;font-size:8.5px;color:#94a3b8;margin-top:10px;padding-top:6px;border-top:1px dashed #cbd5e1">
+      <div style="text-align:center;font-size:8px;color:#94a3b8;margin-top:8px;padding-top:5px;border-top:1px dashed #cbd5e1">
         این گزارش به‌صورت محرمانه و بدون نام دانش‌آموزان/اولیا تهیه شده است — ${db.settings.school || ''}
       </div>
     </div>
   `;
 }
+
 
 async function generateSingleTeacherPDF(teacherId) {
   if (typeof html2pdf === 'undefined') {
@@ -7899,6 +7963,67 @@ async function generateSingleTeacherPDF(teacherId) {
 
     // رندر نمودار راداری
     await new Promise(resolve => setTimeout(resolve, 200));
+        // ⭐ رندر نمودار مقایسه
+    container.querySelectorAll('canvas[data-compare]').forEach(canvas => {
+      try {
+        const cmp = JSON.parse(canvas.getAttribute('data-compare'));
+        const cmpColor = cmp.diff >= 0 ? '#059669' : '#dc2626';
+        new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: cmp.labels,
+            datasets: [{
+              data: cmp.values,
+              backgroundColor: ['#6366f1', '#94a3b8'],
+              borderRadius: 8,
+              borderWidth: 2,
+              borderColor: ['#4338ca', '#64748b']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, max: 5, ticks: { font: { size: 9 } } },
+              x: { ticks: { font: { size: 10, weight: 'bold' } } }
+            }
+          }
+        });
+      } catch(e) { console.warn('compare:', e); }
+    });
+
+    // ⭐ رندر نمودار رتبه‌بندی
+    container.querySelectorAll('canvas[data-ranking]').forEach(canvas => {
+      try {
+        const rk = JSON.parse(canvas.getAttribute('data-ranking'));
+        const colors = rk.values.map((v, i) => i === rk.highlightIdx ? '#d97706' : 'rgba(99,102,241,0.5)');
+        const borders = rk.values.map((v, i) => i === rk.highlightIdx ? '#92400e' : 'rgba(99,102,241,1)');
+        new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: rk.labels,
+            datasets: [{
+              data: rk.values,
+              backgroundColor: colors,
+              borderColor: borders,
+              borderWidth: 2,
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, max: 5, ticks: { font: { size: 8 } } },
+              x: { ticks: { font: { size: 7, weight: 'bold' }, maxRotation: 60, minRotation: 60 } }
+            }
+          }
+        });
+      } catch(e) { console.warn('ranking:', e); }
+    });
+
     container.querySelectorAll('canvas[data-radar]').forEach(canvas => {
       try {
         const radarData = JSON.parse(canvas.getAttribute('data-radar'));
