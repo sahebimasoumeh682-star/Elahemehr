@@ -1434,8 +1434,11 @@ button { cursor: pointer; border: 0; transition: var(--transition); }
 </section>
 
 <section class="page" id="teacherRatings">
-  <div class="section-head">
+    <div class="section-head">
     <h2>⭐ امتیازات اساتید</h2>
+    <div class="actions">
+      <button class="btn purple" id="btnExportRatingsPDF" style="background:linear-gradient(135deg,#a855f7 0%,#7c3aed 100%);color:#fff">📥 خروجی PDF</button>
+    </div>
   </div>
   <div class="card" style="margin-bottom:18px">
     <h3 style="margin-top:0">📊 نمودار میانگین امتیازات دبیران</h3>
@@ -7677,6 +7680,365 @@ function analyzeTeacherRatings(teacherId) {
     count: ratings.length
   };
 }
+/* ============================================================
+   📥 خروجی PDF از آنالیز دبیران
+============================================================ */
+
+function openRatingsPDFExportModal() {
+  const data = getTeacherRatingsData();
+  if (!data.length) {
+    toast('هنوز نظرسنجی ثبت نشده است', 'warning');
+    return;
+  }
+
+  const teacherOptions = data.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fa')).map(d => 
+    `<option value="${d.tid}">${d.name} — ${d.role} (${d.count} رأی)</option>`
+  ).join('');
+
+  const html = `
+    <div class="form">
+      <div style="padding:16px;background:#f5f3ff;border:2px solid #c4b5fd;border-radius:12px;margin-bottom:18px">
+        <div style="font-size:13px;font-weight:800;color:#5b21b6;line-height:1.8">
+          📥 خروجی PDF از آنالیز دبیران
+        </div>
+        <div style="font-size:12px;color:#7c3aed;margin-top:6px;line-height:1.8">
+          💡 در این خروجی، <b>نام دانش‌آموزان/اولیا</b> نمایش داده نمی‌شود — فقط متن نظرات و ستاره‌ها.
+        </div>
+      </div>
+
+      <div class="formgrid">
+        <div class="full">
+          <label>انتخاب دبیر:</label>
+          <select id="pdfExportTeacher" style="width:100%;font-weight:800">
+            <option value="all">👨‍🏫 همه‌ی دبیران (گزارش کامل)</option>
+            ${teacherOptions}
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn purple" id="pdfExportGenerate" style="background:linear-gradient(135deg,#a855f7 0%,#7c3aed 100%);color:#fff">📥 تولید PDF</button>
+      <button class="btn" onclick="document.getElementById('modal').classList.remove('show')">انصراف</button>
+    </div>
+  `;
+
+  openModal('📥 خروجی PDF از آنالیز دبیران', html);
+
+  document.getElementById('pdfExportGenerate').addEventListener('click', async () => {
+    const selected = v('pdfExportTeacher');
+    if (selected === 'all') {
+      await generateAllTeachersPDF();
+    } else {
+      await generateSingleTeacherPDF(selected);
+    }
+    document.getElementById('modal').classList.remove('show');
+  });
+}
+
+function buildTeacherAnalysisHTML(teacherData, analysis) {
+  const d = teacherData;
+  const avg = analysis.overallAvg;
+  const avgColor = avg >= 4.5 ? '#059669' : avg >= 3.5 ? '#4f46e5' : avg >= 2.5 ? '#d97706' : '#dc2626';
+  const avgLabel = avg >= 4.5 ? 'عالی' : avg >= 3.5 ? 'خوب' : avg >= 2.5 ? 'متوسط' : 'نیاز به بهبود';
+  const starCount = Math.round(avg);
+
+  // نظرات (بدون نام)
+  const comments = d.rawRatings
+    .filter(r => r.comment && r.comment.trim())
+    .map(r => ({ comment: r.comment.trim(), rating: +r.rating || 0 }));
+
+  // بخش‌ها
+  const sections = [
+    { key: 'knowledge', label: '📚 دانش و مهارت تدریس', val: analysis.sectionAvgs['دانش و مهارت تدریس'] || 0 },
+    { key: 'management', label: '⚖️ مدیریت کلاس', val: analysis.sectionAvgs['مدیریت کلاس'] || 0 },
+    { key: 'ethics', label: '🤝 عدالت و اخلاق', val: analysis.sectionAvgs['عدالت و اخلاق'] || 0 },
+    { key: 'evaluation', label: '📝 ارزشیابی و پیگیری', val: analysis.sectionAvgs['ارزشیابی و پیگیری'] || 0 },
+    { key: 'effectiveness', label: '🏆 اثربخشی آموزشی', val: analysis.sectionAvgs['اثربخشی آموزشی'] || 0 }
+  ];
+
+  const radarId = `pdfRadar_${d.tid}_${Date.now()}`;
+
+  return `
+    <div class="pdf-teacher-page" style="width:190mm;min-height:270mm;background:#fff;padding:8mm;margin:0 auto;direction:rtl;font-family:'Estedad',Tahoma,sans-serif;page-break-after:always;box-sizing:border-box">
+
+      <!-- هدر -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #6366f1;padding-bottom:10px;margin-bottom:14px">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:grid;place-items:center;font-size:22px">📊</div>
+          <div>
+            <div style="font-size:16px;font-weight:900;color:#4338ca">گزارش آنالیز نظرسنجی دبیران</div>
+            <div style="font-size:10px;color:#64748b;font-weight:600">دبیرستان دخترانه الهه مهر — ${db.settings.year || ''}</div>
+          </div>
+        </div>
+        <div style="font-size:9px;color:#64748b;text-align:left;line-height:1.7">
+          📅 تاریخ: ${today()}<br>
+          🔒 گزارش محرمانه
+        </div>
+      </div>
+
+      <!-- کارت دبیر -->
+      <div style="display:flex;align-items:center;gap:16px;padding:16px;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:14px;border:2px solid #c7d2fe;margin-bottom:14px">
+        <div style="width:70px;height:70px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:900;font-size:28px;flex-shrink:0">${(d.name || '؟')[0]}</div>
+        <div style="flex:1">
+          <div style="font-size:20px;font-weight:900;color:#1e293b">${d.name}</div>
+          <div style="font-size:13px;color:#64748b;font-weight:700">${d.role}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:4px">👥 ${d.count} رأی از دانش‌آموزان / اولیا</div>
+        </div>
+        <div style="text-align:center;padding:10px 18px;background:#fff;border-radius:12px;border:2px solid ${avgColor}">
+          <div style="font-size:32px;font-weight:900;color:${avgColor};line-height:1">${avg.toFixed(2)}</div>
+          <div style="font-size:11px;color:${avgColor};font-weight:800">از ۵ — ${avgLabel}</div>
+          <div style="font-size:16px;margin-top:2px">${'⭐'.repeat(starCount)}${'☆'.repeat(5 - starCount)}</div>
+        </div>
+      </div>
+
+      <!-- وضعیت کلی -->
+      <div style="padding:12px 16px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0;margin-bottom:14px">
+        <div style="font-size:12px;font-weight:900;color:#3730a3;margin-bottom:6px">🧠 تحلیل کلی:</div>
+        <div style="font-size:11px;color:#334155;line-height:2">${analysis.analysisText}</div>
+      </div>
+
+      <!-- نمودار راداری + بخش‌ها -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+        <div style="padding:10px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
+          <div style="font-size:11px;font-weight:900;color:#3730a3;margin-bottom:6px;text-align:center">🎯 نمودار تسلط بر بخش‌ها</div>
+          <div style="position:relative;height:180px">
+            <canvas id="${radarId}" data-radar='${JSON.stringify({ labels: sections.map(s => s.label.replace(/[📚⚖️🤝📝🏆]\s*/g, '')), data: sections.map(s => s.val) }).replace(/'/g, '&#39;')}'></canvas>
+          </div>
+        </div>
+        <div style="padding:10px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
+          <div style="font-size:11px;font-weight:900;color:#3730a3;margin-bottom:8px">📊 امتیاز بخش‌ها:</div>
+          ${sections.map(s => {
+            const pct = (s.val / 5) * 100;
+            const color = s.val >= 4.5 ? '#059669' : s.val >= 3.5 ? '#4f46e5' : s.val >= 2.5 ? '#d97706' : '#dc2626';
+            return `
+              <div style="margin-bottom:8px">
+                <div style="display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;color:#475569;margin-bottom:2px">
+                  <span>${s.label}</span>
+                  <span style="color:${color};font-weight:900">${s.val.toFixed(2)}</span>
+                </div>
+                <div style="background:#e2e8f0;border-radius:4px;height:8px;overflow:hidden">
+                  <div style="width:${pct}%;height:100%;background:${color};border-radius:4px"></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- نقاط قوت و ضعف -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+        <div style="padding:12px;background:#f0fdf4;border-radius:12px;border:1.5px solid #86efac">
+          <div style="font-size:12px;font-weight:900;color:#166534;margin-bottom:8px">✅ نقاط قوت:</div>
+          ${analysis.strengths.map(s => `
+            <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #bbf7d0">
+              <span style="color:#166534">• ${s.text}</span>
+              <span style="font-weight:900;color:#059669">${s.avg.toFixed(2)}</span>
+            </div>
+          `).join('')}
+        </div>
+        <div style="padding:12px;background:#fef2f2;border-radius:12px;border:1.5px solid #fca5a5">
+          <div style="font-size:12px;font-weight:900;color:#991b1b;margin-bottom:8px">⚠️ نقاط ضعف:</div>
+          ${analysis.weaknesses.map(w => `
+            <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:10.5px;border-bottom:1px dashed #fecaca">
+              <span style="color:#991b1b">• ${w.text}</span>
+              <span style="font-weight:900;color:#dc2626">${w.avg.toFixed(2)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- نظرات دانش‌آموزان (بدون نام) -->
+      <div style="padding:12px;background:#f8fafc;border-radius:12px;border:1.5px solid #e2e8f0">
+        <div style="font-size:12px;font-weight:900;color:#3730a3;margin-bottom:8px">💬 نظرات دانش‌آموزان / اولیا (${comments.length} نظر — بدون نام)</div>
+        ${comments.length ? comments.map(c => {
+          const stars = '⭐'.repeat(Math.round(c.rating));
+          const color = c.rating >= 4 ? '#059669' : c.rating >= 3 ? '#4f46e5' : c.rating >= 2 ? '#d97706' : '#dc2626';
+          return `
+            <div style="padding:8px 10px;background:#fff;border-radius:8px;border-right:3px solid ${color};margin-bottom:6px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+                <span style="font-size:10px;color:#64748b;font-weight:700">💬 یک دانش‌آموز / ولی</span>
+                <span style="font-size:11px">${stars}</span>
+              </div>
+              <div style="font-size:10.5px;color:#334155;line-height:1.8">${c.comment}</div>
+            </div>
+          `;
+        }).join('') : '<div style="text-align:center;font-size:11px;color:#94a3b8;padding:10px">نظری ثبت نشده است</div>'}
+      </div>
+
+      <!-- فوتر -->
+      <div style="text-align:center;font-size:8.5px;color:#94a3b8;margin-top:10px;padding-top:6px;border-top:1px dashed #cbd5e1">
+        این گزارش به‌صورت محرمانه و بدون نام دانش‌آموزان/اولیا تهیه شده است — ${db.settings.school || ''}
+      </div>
+    </div>
+  `;
+}
+
+async function generateSingleTeacherPDF(teacherId) {
+  if (typeof html2pdf === 'undefined') {
+    toast('کتابخانه PDF لود نشده', 'error');
+    return;
+  }
+
+  const data = getTeacherRatingsData();
+  const teacherData = data.find(d => d.tid == teacherId);
+  if (!teacherData) { toast('دبیر یافت نشد', 'error'); return; }
+
+  const analysis = analyzeTeacherRatings(teacherId);
+  if (!analysis) { toast('تحلیل برای این دبیر موجود نیست', 'error'); return; }
+
+  toast('📄 در حال تولید PDF...', 'warning');
+
+  try {
+    const html = buildTeacherAnalysisHTML(teacherData, analysis);
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    container.style.position = 'absolute';
+    container.style.left = '-9999px';
+    container.style.top = '0';
+    document.body.appendChild(container);
+
+    // رندر نمودار راداری
+    await new Promise(resolve => setTimeout(resolve, 200));
+    container.querySelectorAll('canvas[data-radar]').forEach(canvas => {
+      try {
+        const radarData = JSON.parse(canvas.getAttribute('data-radar'));
+        new Chart(canvas, {
+          type: 'radar',
+          data: {
+            labels: radarData.labels,
+            datasets: [{
+              label: 'امتیاز',
+              data: radarData.data,
+              backgroundColor: 'rgba(99,102,241,0.25)',
+              borderColor: '#6366f1',
+              borderWidth: 2,
+              pointBackgroundColor: '#6366f1',
+              pointRadius: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              r: {
+                beginAtZero: true,
+                max: 5,
+                ticks: { display: false, stepSize: 1 },
+                pointLabels: { font: { size: 8, weight: 'bold' } },
+                grid: { color: '#e2e8f0' },
+                angleLines: { color: '#e2e8f0' }
+              }
+            }
+          }
+        });
+      } catch(e) { console.warn('radar:', e); }
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 400));
+
+    const page = container.querySelector('.pdf-teacher-page');
+    const opt = {
+      margin: 0,
+      filename: `آنالیز-${teacherData.name.replace(/\s+/g, '-')}-${new Date().toISOString().slice(0,10)}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    await html2pdf().set(opt).from(page).save();
+    container.remove();
+    toast('✅ PDF دانلود شد', 'success');
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
+    console.error('PDF error:', e);
+  }
+}
+
+async function generateAllTeachersPDF() {
+  if (typeof html2pdf === 'undefined') {
+    toast('کتابخانه PDF لود نشده', 'error');
+    return;
+  }
+
+  const data = getTeacherRatingsData();
+  if (!data.length) { toast('نظرسنجی ثبت نشده', 'warning'); return; }
+
+  toast('📄 در حال تولید PDF برای همه‌ی دبیران...', 'warning');
+
+  try {
+    const container = document.createElement('div');
+    container.style.position = 'absolute';
+    container.style.left = '-9999px';
+    container.style.top = '0';
+    document.body.appendChild(container);
+
+    for (const teacherData of data) {
+      const analysis = analyzeTeacherRatings(teacherData.tid);
+      if (!analysis) continue;
+      const html = buildTeacherAnalysisHTML(teacherData, analysis);
+      container.insertAdjacentHTML('beforeend', html);
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    // رندر همه‌ی نمودارها
+    container.querySelectorAll('canvas[data-radar]').forEach(canvas => {
+      try {
+        const radarData = JSON.parse(canvas.getAttribute('data-radar'));
+        new Chart(canvas, {
+          type: 'radar',
+          data: {
+            labels: radarData.labels,
+            datasets: [{
+              label: 'امتیاز',
+              data: radarData.data,
+              backgroundColor: 'rgba(99,102,241,0.25)',
+              borderColor: '#6366f1',
+              borderWidth: 2,
+              pointBackgroundColor: '#6366f1',
+              pointRadius: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              r: {
+                beginAtZero: true,
+                max: 5,
+                ticks: { display: false, stepSize: 1 },
+                pointLabels: { font: { size: 8, weight: 'bold' } },
+                grid: { color: '#e2e8f0' },
+                angleLines: { color: '#e2e8f0' }
+              }
+            }
+          }
+        });
+      } catch(e) { console.warn('radar:', e); }
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    const pages = container.querySelectorAll('.pdf-teacher-page');
+    const opt = {
+      margin: 0,
+      filename: `آنالیز-همه-دبیران-${new Date().toISOString().slice(0,10)}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'] }
+    };
+
+    await html2pdf().set(opt).from(container).save();
+    container.remove();
+    toast('✅ PDF همه‌ی دبیران دانلود شد', 'success');
+  } catch(e) {
+    toast('خطا: ' + (e.message || e), 'error');
+    console.error('PDF error:', e);
+  }
+}
 
 function renderTeacherRatingsAnalysis() {
   const container = document.getElementById('teacherRatingsAnalysis');
@@ -9277,6 +9639,11 @@ function bindFilterEvents() {
     if (el) el.addEventListener('input', renderTeacherGrades);
   });
 }
+  function bindRatingsPDFExport() {
+  const btn = document.getElementById('btnExportRatingsPDF');
+  if (btn) btn.addEventListener('click', openRatingsPDFExportModal);
+}
+
   function bindExamScheduleAdminEvents() {
   // این تابع بعد از رندر شدن صفحه فراخوانی می‌شه
   // ولی رویدادها یک بار کافی هستن
@@ -10066,6 +10433,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bindStudentFinanceEvents();
     bindStudentProfileEvents();
     bindAcademicYearEvents();
+    bindRatingsPDFExport();
     bindExamScheduleEvents();
     bindLogoClick();
   loadSchoolLogo();
